@@ -243,6 +243,9 @@ details.ovm .ov{margin-top:8px}
 @media(min-width:900px){.mobonly{display:none}.deskonly{display:grid}}
 .row[aria-pressed=true] .v{color:var(--green)}
 .frow small{font-size:12px}
+.fin{display:flex;align-items:baseline;justify-content:flex-end;gap:5px;flex:0 1 auto}
+.frow .fin input{width:9ch;max-width:none;text-align:right}
+.fin em{font-style:normal;color:var(--mute);font-size:15px;font-weight:500}
 
 /* hover states (mouse/trackpad only) */
 :root{--hover:rgba(22,22,26,.045);--btn2h:rgba(22,22,26,.10);--borderh:rgba(22,22,26,.12)}
@@ -258,6 +261,8 @@ button.row::before,.mrow::before{content:"";position:absolute;inset:2px -10px;bo
   .sug.on:hover{opacity:.86}
   button.card:hover{border-color:var(--borderh);background:color-mix(in srgb,var(--card),var(--ink) 3%)}
   button.row:not(:disabled):hover::before,.mrow:hover::before{opacity:1}
+  .potgrid button.row::before{display:none}
+  .potgrid .card:has(button.row:hover){border-color:var(--borderh);background:color-mix(in srgb,var(--card),var(--ink) 3%)}
   .tabbar button:not(.on):hover,.topnav button:not(.on):hover,.seg button:not(.on):hover{color:var(--ink);background:var(--hover)}
   .swatches button:hover{transform:scale(1.08)}
   .lab button:hover,.edit:hover,.notebtn:hover{opacity:.7}
@@ -330,6 +335,7 @@ function migrate(x){
   const defC={gifts:'rose',xmas:'sage',travel:'sky'},order=['rose','sage','sky','amber','lilac','coral'];
   x.pots.forEach((p,i)=>{p.tx=p.tx||[];if(!p.color)p.color=defC[p.id]||order[i%order.length];if(p.hasGoal==null)p.hasGoal=true;if(p.until===undefined)p.until=(x.settings&&x.settings.potMonthsEnd)||8});
   x.settings.appearance=x.settings.appearance||'auto';
+  for(const h of x.holdings)if(h.balance==null){let t=0;for(const y in x.invested)t+=num((x.invested[y].by||{})[h.id]);h.balance=+t.toFixed(2)}
   x.v=3;return x;
 }
 
@@ -376,6 +382,8 @@ const hasGoal=p=>p.hasGoal!==false&&num(p.target)>0;
 const potDue=(p,k)=>!p.until||+k.split('-')[1]<=+p.until;
 const anyPotDue=k=>S.pots.some(p=>potDue(p,k));
 const sats=()=>S.holdings.filter(h=>h.on&&h.kind==='sat');
+const holdSum=k=>S.holdings.filter(h=>!k||h.kind===k).reduce((a,h)=>a+num(h.balance),0);
+const bumpHold=(id,a)=>{const h=S.holdings.find(x=>x.id===id);if(h)h.balance=+(num(h.balance)+a).toFixed(2)};
 const coreH=()=>S.holdings.find(h=>h.on&&h.kind==='core')||S.holdings.find(h=>h.kind==='core');
 const satPicks=d=>d.satPick.filter(id=>sats().some(h=>h.id===id));
 function prevMonth(k){const ks=Object.keys(S.months).filter(x=>x<k&&S.months[x].done).sort();return ks.length?S.months[ks[ks.length-1]]:null}
@@ -422,7 +430,7 @@ function apply(k,d){
   S.safety=+(S.safety+T.safety).toFixed(2);if(T.safety)S.safetyTx.unshift({id:uid(),d:today(),t:now,a:T.safety,note:nt,src:tag});
   for(const p of S.pots){const a=T.pots[p.id]||0;if(!a)continue;p.balance=+(num(p.balance)+a).toFixed(2);p.tx.unshift({id:uid(),d:today(),t:now,a,note:nt,src:tag})}
   const I=S.invested[yr]=S.invested[yr]||{core:0,sat:0,by:{}};I.by=I.by||{};
-  I.core+=T.core;I.sat+=T.sat;const c=coreH();if(c)I.by[c.id]=(I.by[c.id]||0)+T.core;for(const id in T.satBy)I.by[id]=(I.by[id]||0)+T.satBy[id];
+  I.core+=T.core;I.sat+=T.sat;const c=coreH();if(c){I.by[c.id]=(I.by[c.id]||0)+T.core;bumpHold(c.id,T.core)}for(const id in T.satBy){I.by[id]=(I.by[id]||0)+T.satBy[id];bumpHold(id,T.satBy[id])}
   if(T.core)S.invTx.unshift({id:uid(),d:today(),t:now,a:T.core,kind:'core',hid:c&&c.id,note:nt,src:tag});
   for(const id in T.satBy)if(T.satBy[id])S.invTx.unshift({id:uid(),d:today(),t:now,a:T.satBy[id],kind:'sat',hid:id,note:nt,src:tag});
   S.months[k]={done:true,draft:d,applied:JSON.parse(JSON.stringify(T)),coreId:c?c.id:null,salary:r.salary,free:r.free,fixed:r.fixed,doneAt:today(),ticks:{}};
@@ -433,12 +441,12 @@ function undo(k){
   const m=S.months[k];if(!m||!m.done)return;const T=m.applied,yr=k.slice(0,4),tag='plan:'+k;
   S.safety=+(S.safety-T.safety).toFixed(2);S.safetyTx=S.safetyTx.filter(t=>t.src!==tag);
   for(const p of S.pots){p.balance=+(num(p.balance)-(T.pots[p.id]||0)).toFixed(2);p.tx=p.tx.filter(t=>t.src!==tag)}
-  const I=S.invested[yr];if(I){I.core-=T.core;I.sat-=T.sat;I.by=I.by||{};if(m.coreId)I.by[m.coreId]=(I.by[m.coreId]||0)-T.core;for(const id in (T.satBy||{}))I.by[id]=(I.by[id]||0)-T.satBy[id]}
+  const I=S.invested[yr];if(I){I.core-=T.core;I.sat-=T.sat;I.by=I.by||{};if(m.coreId){I.by[m.coreId]=(I.by[m.coreId]||0)-T.core;bumpHold(m.coreId,-T.core)}for(const id in (T.satBy||{})){I.by[id]=(I.by[id]||0)-T.satBy[id];bumpHold(id,-T.satBy[id])}}
   S.invTx=S.invTx.filter(t=>t.src!==tag);
   S.months[k]={done:false,draft:m.draft};save();
 }
 // manual activity
-function addInvest(kind,hid,a,note){const yr=today().slice(0,4),I=S.invested[yr]=S.invested[yr]||{core:0,sat:0,by:{}};I.by=I.by||{};I[kind]+=a;if(hid)I.by[hid]=(I.by[hid]||0)+a;S.invTx.unshift({id:uid(),d:today(),t:Date.now(),a,kind,hid,note})}
+function addInvest(kind,hid,a,note){const yr=today().slice(0,4),I=S.invested[yr]=S.invested[yr]||{core:0,sat:0,by:{}};I.by=I.by||{};I[kind]+=a;if(hid){I.by[hid]=(I.by[hid]||0)+a;bumpHold(hid,a)}S.invTx.unshift({id:uid(),d:today(),t:Date.now(),a,kind,hid,note})}
 function moveBucket(key,a,note){
   if(!a)return;const t=Date.now();
   if(key==='safety'){S.safety=+(S.safety+a).toFixed(2);S.safetyTx.unshift({id:uid(),d:today(),t,a:+a.toFixed(2),note})}
@@ -570,6 +578,7 @@ const stash=()=>JSON.stringify(S);
 function restore(before){S=migrate(JSON.parse(before));save();applyScheme();
   if(editing==='pot'&&PT&&PT.id&&S.pots.some(p=>p.id===PT.id)){PT.view='view';PT.draft=null;drawPot()}
   else if(editing==='safety'){SF.view='view';drawSafety()}
+  else if(editing==='inv'){IV.view='view';drawInvest()}
   else if(editing&&editing!=='anim')hide();else render();
   toast('Undone',{type:'info'})}
 function confetti(n){
@@ -580,7 +589,7 @@ function confetti(n){
 }
 function tween(el,from,to,dur){if(!el)return;if(RM()){el.textContent=fmt(to);return}const t0=performance.now();const st=t=>{const p=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-p,3);el.textContent=fmt(from+(to-from)*e);if(p<1)requestAnimationFrame(st)};requestAnimationFrame(st)}
 const invYear=()=>focusKey().slice(0,4);
-function snap(){const I=S.invested[invYear()]||{core:0,sat:0};return {safety:S.safety,pots:Object.fromEntries(S.pots.map(p=>[p.id,num(p.balance)])),inv:I.core+I.sat}}
+function snap(){return {safety:S.safety,pots:Object.fromEntries(S.pots.map(p=>[p.id,num(p.balance)])),inv:holdSum()}}
 function celebrate(prev){
   if(prev.safety<S.settings.goal&&S.safety>=S.settings.goal){confetti(220);return '🎉 Safety net goal reached! Savings now go to investing'}
   const full=S.pots.find(p=>hasGoal(p)&&prev.pots[p.id]<num(p.target)&&num(p.balance)>=num(p.target));
@@ -596,7 +605,7 @@ async function animateFlow(prev,T,msg,before){
   if(T.safety>0&&sEl)items.push({el:sEl,label:'🛟 +'+fmt(T.safety),from:prev.safety,to:S.safety});
   for(const p of S.pots){const a=T.pots[p.id]||0,el=vis(`[data-dest="pot:${CSS.escape(p.id)}"]`);if(a>0&&el)items.push({el,label:p.emoji+' +'+fmt(a),from:prev.pots[p.id],to:num(p.balance)})}
   const invEl=vis('[data-dest="inv"]');
-  if(T.core+T.sat>0&&invEl)items.push({el:invEl,label:'📈 +'+fmt(T.core+T.sat),from:prev.inv,to:I.core+I.sat});
+  if(T.core+T.sat>0&&invEl)items.push({el:invEl,label:'📈 +'+fmt(T.core+T.sat),from:prev.inv,to:holdSum()});
   for(const it of items){const v=it.el.querySelector('[data-v]');if(v)v.textContent=fmt(it.from)}
   await wait(380);const sx=innerWidth/2,sy=innerHeight-60;
   await Promise.all(items.map(async(it,i)=>{await wait(i*190);const r=it.el.getBoundingClientRect(),tx=r.left+r.width/2,ty=r.top+Math.min(r.height/2,40);
@@ -630,8 +639,8 @@ function safetyCard(){
 }
 function invCard(){
   const yr=invYear(),I=S.invested[yr]||{core:0,sat:0},nx=nextSat(focusKey())[0],h=S.holdings.find(x=>x.id===nx),c=coreH();
-  return `<button class="card pad" data-act="invest" data-dest="inv" aria-label="Investments, open"><div class="stat"><div class="l"><span class="chip" style="width:58px;height:58px;font-size:24px" aria-hidden="true">📈</span><div style="min-width:0"><div class="small mute">Invested in ${yr}</div><div class="big" data-v>${fmt(I.core+I.sat)}</div><div class="sub">${h?'next satellite · '+esc(h.name.split(' ·')[0]):'no satellites'}</div></div></div>
-  <div class="r"><div><span>Core${c?' · '+esc(c.name.split(' ·')[0]):''}</span><b>${fmt(I.core)}</b></div><div><span>Satellites</span><b>${fmt(I.sat)}</b></div></div></div></button>`;
+  return `<button class="card pad" data-act="invest" data-dest="inv" aria-label="Investments, open"><div class="stat"><div class="l"><span class="chip" style="width:58px;height:58px;font-size:24px" aria-hidden="true">📈</span><div style="min-width:0"><div class="small mute">Invested</div><div class="big" data-v>${fmt(holdSum())}</div><div class="sub">+${nf.format(I.core+I.sat)} in ${yr}${h?' · next '+esc(h.name.split(' ·')[0]):''}</div></div></div>
+  <div class="r"><div><span>Core${c?' · '+esc(c.name.split(' ·')[0]):''}</span><b>${fmt(holdSum('core'))}</b></div><div><span>Satellites</span><b>${fmt(holdSum('sat'))}</b></div></div></div></button>`;
 }
 // activity
 function bucketOf(key){if(key==='safety')return {name:'Safety net',e:'🛟',c:'sage'};if(key.startsWith('pot:')){const p=S.pots.find(x=>x.id===key.slice(4));return p?{name:p.name,e:p.emoji,c:p.color}:{name:'Pot',e:'🎁'}}const c=coreH();if(key==='core')return {name:c?c.name.split(' ·')[0]:'Core',e:'📈'};const h=S.holdings.find(x=>'sat:'+x.id===key);return {name:h?h.name.split(' ·')[0]:'Satellite',e:'🛰️'}}
@@ -714,7 +723,7 @@ function monthsHtml(){
   ${fut.length?`<div class="lab"><span>Coming up</span></div><div class="card">${fut.map(row).join('')}</div>`:''}`;
 }
 function settingsHtml(){
-  const st=S.settings,f=(id,l,v,extra='')=>`<label class="frow" for="${id}"><span>${l}</span><input id="${id}" class="field" inputmode="decimal" value="${esc(v)}" ${extra}></label>`;
+  const st=S.settings,f=(id,l,v,extra='',u='zł')=>`<label class="frow" for="${id}"><span>${l}</span><span class="fin"><input id="${id}" class="field" inputmode="decimal" value="${esc(u==='zł'?nf.format(num(v)):v)}" ${extra}><em>${u}</em></span></label>`;
   return `<div class="ph"><div><div class="s">Money Plan</div><h1 class="t" style="margin:0">Settings</h1></div></div>
   <div class="lab"><span>Your plan</span></div>
   <div class="card">${f('s-goal','Safety net goal',st.goal)}${f('s-saf','Safety net every payday',st.safetyMonthly)}<label class="frow"><span>Keep saving after the goal</span><input type="checkbox" class="sw" id="s-keep" ${st.keepSaving?'checked':''}></label>${f('s-core','Core every payday',st.core)}${f('s-sat','Satellites every payday',st.sat)}${f('s-card','Usual card bill',st.card)}</div>
@@ -727,7 +736,7 @@ function settingsHtml(){
   <div class="lab"><span>Planned salary (net)</span><button data-act="addMonth">＋ Month</button></div>
   <div class="card">${Object.keys(S.plan).sort().map(k=>f('pl-'+k,label(k),S.plan[k],`data-pl="${k}"`)).join('')}</div>
   <div class="lab"><span>Bonus &amp; tax return auto split (%)</span></div>
-  <div class="card">${f('s-wt','To travel',st.wfTravel)}${f('s-ws','To safety net',st.wfSafety)}${f('s-wc','Core share of investing',st.wfCore)}</div>
+  <div class="card">${f('s-wt','To travel',st.wfTravel,'','%')}${f('s-ws','To safety net',st.wfSafety,'','%')}${f('s-wc','Core share of investing',st.wfCore,'','%')}</div>
   <button class="btn" style="margin:16px 0" data-act="saveSettings">Save settings</button>
   <div class="lab"><span>App</span><span id="sync" class="small"></span></div>
   <div class="card pad"><div class="small mute" style="margin-bottom:8px">Appearance</div><div class="seg three" style="justify-content:flex-start;margin:0"><div role="radiogroup" aria-label="Appearance">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button role="radio" aria-checked="${st.appearance===v}" class="${st.appearance===v?'on':''}" data-act="appear" data-v="${v}">${l}</button>`).join('')}</div></div>
@@ -752,7 +761,19 @@ const noteBtn=n=>`<button class="notebtn ${n?'':'empty'}" data-act="note">${n?`<
 function fitAll(){for(const i of P().querySelectorAll('.amount input'))fitAmt(i)}
 function focusAmt(){const i=P().querySelector('.amount input');if(i&&!('ontouchstart' in window))i.focus()}
 // note mini sheet
-let NOTE=null;
+let NOTE=null,QUIT=false;
+function hasProgress(){
+  if(editing==='pay')return !!W&&(W.i>1||W.d.extras.length>0||!!W.xOpen);
+  if(editing==='add')return num(AD.amt)>0||!!AD.note;
+  if(editing==='pot'&&PT&&PT.view==='edit'&&PT.draft){const p=PT.id&&S.pots.find(x=>x.id===PT.id),D=PT.draft;return p?(D.name!==p.name||D.emoji!==p.emoji||D.color!==p.color||num(D.monthly)!==num(p.monthly)||!!D.hasGoal!==hasGoal(p)||(D.hasGoal&&num(D.target)!==num(p.target))||+D.until!==+(p.until||0)||num(D.balance)!==num(p.balance)):!!D.name.trim()}
+  if(editing==='pot'&&PT&&PT.view==='amount')return num(PT.amt)>0;
+  if(editing==='safety'&&SF&&SF.view==='amount'&&SF.mode!=='set')return num(SF.amt)>0;
+  return false}
+function requestClose(){if(!hasProgress())return hide();QUIT=true;
+  const pay=editing==='pay';
+  $('mini').innerHTML=`<div class="mini" data-act="quitstay"><div role="alertdialog" aria-modal="true" aria-labelledby="qt" aria-describedby="qd"><div class="grab"></div><h3 id="qt">${pay?'Leave payday planning?':'Discard changes?'}</h3><p id="qd" class="mute" style="text-align:center;margin:0 0 16px">${pay?'You’ll lose the progress for '+esc(mname(W.k))+'. Nothing has been moved yet.':'What you’ve entered won’t be saved.'}</p><div class="two" style="margin:0"><button class="btn sec" data-act="quitleave">${pay?'Leave':'Discard'}</button><button class="btn" data-act="quitstay" id="quitstay">Keep going</button></div></div></div>`;
+  setTimeout(()=>{const b=$('quitstay');if(b)b.focus()},60)}
+function closeQuit(){QUIT=false;$('mini').innerHTML=''}
 function openNote(cur,cb,quick){NOTE={cb};$('mini').innerHTML=`<div class="mini" data-act="noteclose"><div role="dialog" aria-label="Add a note"><div class="grab"></div><h3>Add a note</h3><input class="field" id="notein" value="${esc(cur||'')}" placeholder="What is it for?" aria-label="Note"><div class="sugs" style="justify-content:flex-start">${(quick||['🎂 Birthday','🎁 Gift','🎫 Tickets','🛒 Shopping']).map(q=>`<button class="sug" data-act="noteq" data-v="${esc(q)}">${esc(q)}</button>`).join('')}</div><button class="btn" data-act="notedone" style="margin-top:8px">Done</button></div></div>`;setTimeout(()=>{const i=$('notein');if(i){i.focus();i.select()}},60)}
 function closeNote(save){if(save&&NOTE)NOTE.cb($('notein').value.trim());NOTE=null;$('mini').innerHTML=''}
 
@@ -815,11 +836,23 @@ function drawSafety(){
   <div class="lab"><span>Activity</span></div>${actCard(S.safetyTx.map(t=>({...t,key:'safety'})).slice(0,30))}`;
 }
 // investments
-function openInvest(){editing='inv';const yr=invYear(),I=S.invested[yr]||{core:0,sat:0,by:{}};P().className='panel';
-  P().innerHTML=`${tbar(null,'Invested in '+yr,'Core + satellites')}
-  <div class="hero"><span class="chip" style="width:96px;height:96px;font-size:40px">📈</span><div class="amt">${fmt(I.core+I.sat)}</div><div class="meta"><span>Core <b>${nf.format(I.core)}</b></span><span>Satellites <b>${nf.format(I.sat)}</b></span></div></div>
-  <div class="card">${S.holdings.filter(h=>h.on||(I.by||{})[h.id]).map(h=>`<div class="row static">${chip(h.kind==='core'?'📈':'🛰️')}<span class="m"><span class="n">${esc(h.name)}</span><span class="d">${h.kind==='core'?'Core':'Satellite'}${h.id===nextSat(focusKey())[0]?' · next up':''}</span></span><span class="v">${fmt((I.by||{})[h.id]||0)}</span></div>`).join('')}</div>
-  <div class="lab"><span>Activity</span></div>${actCard(S.invTx.map(t=>({...t,key:t.kind==='core'?'core':'sat:'+t.hid})).slice(0,30))}`;show()}
+let IV=null;
+function openInvest(){IV={view:'view',hid:null,mode:'set',amt:'',note:''};editing='inv';drawInvest();show()}
+function drawInvest(){
+  const yr=invYear(),I=S.invested[yr]||{core:0,sat:0,by:{}};P().className='panel';
+  if(IV.view==='amount'){const h=S.holdings.find(x=>x.id===IV.hid);if(!h){IV.view='view';return drawInvest()}const md=IV.mode;
+    P().innerHTML=`${tbar('iview',esc(h.name),h.kind==='core'?'Core':'Satellite')}
+    <div class="seg"><div role="tablist">${[['set','Set exact'],['add','＋ Add']].map(([v,l])=>`<button role="tab" class="${md===v?'on':''}" aria-selected="${md===v}" data-act="imode" data-m="${v}">${l}</button>`).join('')}</div></div>
+    <div class="amtwrap"><span class="chip" style="width:64px;height:64px;font-size:28px">${h.kind==='core'?'📈':'🛰️'}</span>${amountBox('in-iamt',IV.amt)}<div class="small mute">${md==='set'?'Type the total you’ve put into '+esc(h.name.split(' ·')[0])+' so far':fmt(h.balance)+' now · counts as invested in '+yr}</div>${md==='set'?'':noteBtn(IV.note)}</div>
+    <div class="foot">${md==='set'?sugs('iamt',[[num(h.balance),'Current']],IV.amt):sugs('iamt',[[100,''],[500,''],[1000,'']],IV.amt)}<button class="btn" data-act="ido" id="ido" ${IV.amt!==''&&num(IV.amt)>=0&&(md==='set'||num(IV.amt)>0)?'':'disabled'}>${md==='set'?'Set balance':'Add'} ${IV.amt!==''?fmt(IV.amt):''}</button></div>`;
+    fitAll();focusAmt();return}
+  const nx=nextSat(focusKey())[0];
+  P().innerHTML=`${tbar(null,'Invested','Core + satellites')}
+  <div class="hero"><span class="chip" style="width:96px;height:96px;font-size:40px">📈</span><div class="amt">${fmt(holdSum())}</div><div class="meta"><span>Core <b>${nf.format(holdSum('core'))}</b></span><span>Satellites <b>${nf.format(holdSum('sat'))}</b></span></div><div class="small mute">+${fmt(I.core+I.sat)} invested in ${yr}</div></div>
+  <div class="lab"><span>Holdings · tap to set the exact balance</span></div>
+  <div class="card">${S.holdings.filter(h=>h.on||num(h.balance)).map(h=>`<button class="row" data-act="ihold" data-id="${esc(h.id)}">${chip(h.kind==='core'?'📈':'🛰️')}<span class="m"><span class="n">${esc(h.name)}</span><span class="d">${h.kind==='core'?'Core':'Satellite'}${h.id===nx?' · next up':''}${(I.by||{})[h.id]?' · +'+nf.format(I.by[h.id])+' in '+yr:''}</span></span><span class="v">${fmt(h.balance)}</span></button>`).join('')}</div>
+  <div class="lab"><span>Activity</span></div>${actCard(S.invTx.map(t=>({...t,key:t.kind==='core'?'core':'sat:'+t.hid})).slice(0,30))}`;
+}
 // add activity
 let AD=null;
 function buckets(add){const b=[['safety','🛟','Safety net','sage']];for(const p of S.pots)b.push(['pot:'+p.id,p.emoji,p.name,p.color]);if(add){const c=coreH();if(c)b.push(['core','📈',c.name,null]);for(const h of sats())b.push(['sat:'+h.id,'🛰️',h.name,null])}return b}
@@ -862,7 +895,9 @@ document.addEventListener('click',async e=>{
   if(a==='tab'){TAB=b.dataset.t;render();window.scrollTo(0,0)}
   else if(a==='notyet'){payHidden=true;render();toast('Payday hidden until you next open the app',{undo:()=>{payHidden=false;render();toast('Payday is back',{type:'info'})}})}
   else if(a==='open')openPay(b.dataset.k);
-  else if(a==='close')hide();
+  else if(a==='close')requestClose();
+  else if(a==='quitstay'){if(a==='quitstay'&&e.target!==b&&b.classList.contains('mini'))return;closeQuit()}
+  else if(a==='quitleave'){closeQuit();hide()}
   else if(a==='safety')openSafety();
   else if(a==='invest')openInvest();
   else if(a==='pot')openPot(b.dataset.id);
@@ -911,6 +946,14 @@ document.addEventListener('click',async e=>{
   else if(a==='smode'){SF.mode=b.dataset.m;SF.amt=SF.mode==='set'?String(S.safety):'';drawSafety()}
   else if(a==='sug'&&editing==='safety'){SF.amt=b.dataset.v;drawSafety()}
   else if(a==='sdo'){const v=num(SF.amt);if(!v)return;if(SF.mode==='out'&&v>S.safety+0.005){errToast('Can’t take out '+fmt(v)+': only '+fmt(S.safety)+' saved');return}const before=stash(),md=SF.mode,prev=snap();let d=SF.mode==='add'?v:SF.mode==='out'?-v:v-S.safety;d=+d.toFixed(2);if(d){S.safety=+(S.safety+d).toFixed(2);S.safetyTx.unshift({id:uid(),d:today(),t:Date.now(),a:d,note:SF.note||(SF.mode==='add'?'Added':SF.mode==='out'?'Taken out':'Balance updated')});S.safetyUpdated=today();save()}SF.view='view';SF.amt='';drawSafety();const c=celebrate(prev);okToast(c||(md==='add'?`+${fmt(v)} added to safety net`:md==='out'?`${fmt(v)} taken out of safety net`:`Safety net set to ${fmt(S.safety)}`),before)}
+  // investments
+  else if(a==='iview'){IV.view='view';IV.amt='';drawInvest()}
+  else if(a==='ihold'){const h=S.holdings.find(x=>x.id===b.dataset.id);IV={view:'amount',hid:b.dataset.id,mode:'set',amt:String(num(h&&h.balance)),note:''};drawInvest()}
+  else if(a==='imode'){const h=S.holdings.find(x=>x.id===IV.hid);IV.mode=b.dataset.m;IV.amt=IV.mode==='set'?String(num(h.balance)):'';drawInvest()}
+  else if(a==='sug'&&editing==='inv'){IV.amt=b.dataset.v;drawInvest()}
+  else if(a==='ido'){const h=S.holdings.find(x=>x.id===IV.hid),v=num(IV.amt);if(!h)return;if(IV.amt===''||v<0){errToast('Type an amount first');return}const before=stash(),nm=h.name.split(' ·')[0];
+    if(IV.mode==='add'){if(!(v>0)){errToast('Type an amount first');return}addInvest(h.kind,h.id,v,IV.note||'Added');save();IV.view='view';drawInvest();okToast(`+${fmt(v)} added to ${nm}`,before)}
+    else{const d=+(v-num(h.balance)).toFixed(2);if(!d){IV.view='view';drawInvest();toast(nm+' is already '+fmt(v),{type:'info'});return}h.balance=v;S.invTx.unshift({id:uid(),d:today(),t:Date.now(),a:d,kind:h.kind,hid:h.id,note:'Balance updated',corr:true});save();IV.view='view';drawInvest();okToast(`${nm} set to ${fmt(v)}`,before)}}
   // add activity
   else if(a==='admode'){AD.mode=b.dataset.m;AD.to=null;drawAdd()}
   else if(a==='sug'&&editing==='add'){AD.amt=b.dataset.v;drawAdd()}
@@ -941,13 +984,15 @@ P().addEventListener('input',e=>{
     if(id==='in-pamt'){PT.amt=t.value;const p=S.pots.find(x=>x.id===PT.id),add=PT.mode==='add',b=$('pdo');b.disabled=!(num(t.value)>0);b.textContent=(add?'Add ':'Spend ')+(num(t.value)>0?fmt(t.value):'');const after=num(p.balance)+(add?1:-1)*num(t.value);$('pafter').textContent=num(t.value)>0?`${nf.format(num(p.balance))} → ${nf.format(after)}${hasGoal(p)?' of '+nf.format(num(p.target)):''}`:`${fmt(p.balance)} in the pot`;for(const s of P().querySelectorAll('.sug'))s.classList.toggle('on',Math.round(num(s.dataset.v))===Math.round(num(t.value)))}
     else if(t.dataset.pe){PT.draft[t.dataset.pe]=t.value}
   }else if(editing==='safety'&&id==='in-samt'){SF.amt=t.value;const b=$('sdo');b.disabled=!(num(t.value)>0);b.textContent=(SF.mode==='add'?'Add ':SF.mode==='out'?'Take out ':'Set balance ')+(num(t.value)>0?fmt(t.value):'')}
+  else if(editing==='inv'&&id==='in-iamt'){IV.amt=t.value;const b=$('ido'),md=IV.mode,ok=t.value!==''&&num(t.value)>=0&&(md==='set'||num(t.value)>0);b.disabled=!ok;b.textContent=(md==='set'?'Set balance ':'Add ')+(t.value!==''?fmt(t.value):'')}
   else if(editing==='add'){if(id==='in-adamt'){AD.amt=t.value;$('adnext').disabled=!(num(t.value)>0);for(const s of P().querySelectorAll('.sug'))s.classList.toggle('on',Math.round(num(s.dataset.v))===Math.round(num(t.value)))}else if(t.dataset.split){AD.split[t.dataset.split]=t.value;adLive()}}
 });
 P().addEventListener('change',e=>{const t=e.target;if(editing==='pay'&&t.dataset.act==='left'){W.d.leftTo=t.value;live()}else if(editing==='pot'&&t.dataset.pe){PT.draft[t.dataset.pe]=t.value;if(['emoji','name','monthly','target'].includes(t.dataset.pe))redrawEdit()}});
-P().addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.amount input')){e.preventDefault();const b=P().querySelector('[data-act=next],[data-act=confirm],#pdo,#sdo,#adnext');if(b&&!b.disabled)b.click()}});
+P().addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.amount input')){e.preventDefault();const b=P().querySelector('[data-act=next],[data-act=confirm],#pdo,#sdo,#ido,#adnext');if(b&&!b.disabled)b.click()}});
 $('mini').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='notein'){e.preventDefault();closeNote(true)}});
-$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')hide()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(NOTE){closeNote(false);return}if(editing&&editing!=='anim')hide()}});
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')requestClose()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(QUIT){closeQuit();return}if(NOTE){closeNote(false);return}if(editing&&editing!=='anim')requestClose()}});
+window.addEventListener('beforeunload',e=>{if(S&&editing&&hasProgress()){e.preventDefault();e.returnValue=''}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S&&!editing)render()});
 boot();
 }
