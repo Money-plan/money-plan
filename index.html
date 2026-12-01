@@ -4,6 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="theme-color" content="#0E0E11">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Money Plan">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:title" content="Money Plan">
+<meta property="og:description" content="Give every złoty a job">
+<meta property="og:image" content="https://money-plan.github.io/money-plan/og.png">
 <title>Money Plan</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -353,17 +364,22 @@ const tint=(n,a)=>rgba(hue(n),a??(dark()?.16:.13));
 const GREY=()=>dark()?['#6C6C75','#45454C']:['#9C9CA4','#C9C9CF'];
 const ICONS=['🎂','🎁','🎄','✈️','🏖️','🎟️','🏠','🚗','🐱','🐶','💻','📱','👗','💄','🎓','🏋️','🍽️','🎮','💍','🩺','🛠️','🌱','📚','💰'];
 
-// Neutral defaults for a fresh install. Real numbers live in the user's saved data only.
+// Starting data for a fresh browser: Maryna's own setup, so a new device never starts empty.
 function starter(){
+  const plan={'2026-12':8000};
+  for(let m=1;m<=12;m++)plan[mk(2027,m)]=m<=7?12000:m===8?9600:m<=10?9000:m===11?8500:8000;
   return {v:3,
-    settings:{goal:40000,safetyMonthly:1000,core:1000,sat:300,card:2000,buffer:500,keepSaving:false,wfTravel:30,wfSafety:40,wfCore:80,appearance:'auto'},
-    safety:0,safetyUpdated:'',safetyTx:[],
+    settings:{goal:40000,safetyMonthly:2000,core:2000,sat:500,card:2600,buffer:500,keepSaving:false,wfTravel:'',wfSafety:'',wfCore:'',wfReset:true,appearance:'auto'},
+    safety:30391.05,safetyUpdated:'2026-12-01',safetyTx:[],
     invested:{},invTx:[],
-    holdings:[{id:'vwce',name:'VWCE · All-World',kind:'core',on:true,balance:0},{id:'sat1',name:'Satellite ETF',kind:'sat',on:true,balance:0}],
-    pots:[{id:'gifts',emoji:'🎂',name:'Birthdays & gifts',target:1500,balance:0,monthly:150,tx:[],color:'rose',hasGoal:true,until:0},
-          {id:'travel',emoji:'✈️',name:'Travel',target:3000,balance:0,monthly:150,tx:[],color:'sky',hasGoal:true,until:0}],
-    fixed:[{id:uid(),name:'Rent',cost:0,on:true},{id:uid(),name:'Phone & internet',cost:0,on:true},{id:uid(),name:'Subscriptions',cost:0,on:true}],
-    plan:{}, months:{}};
+    holdings:[{id:'vwce',name:'VWCE · All-World',kind:'core',on:true,balance:0},{id:'iuit',name:'IUIT · Tech',kind:'sat',on:true,balance:0},{id:'nucl',name:'NUCL · Nuclear',kind:'sat',on:true,balance:0},{id:'rbot',name:'RBOT · Robotics',kind:'sat',on:true,balance:0}],
+    pots:[{id:'gifts',emoji:'🎂',name:'Birthdays & gifts',target:2000,balance:0,monthly:250,tx:[],color:'rose',hasGoal:true,until:8},
+          {id:'xmas',emoji:'🎄',name:'Christmas',target:1000,balance:0,monthly:125,tx:[],color:'sage',hasGoal:true,until:8},
+          {id:'travel',emoji:'✈️',name:'Travel & extras',target:5000,balance:0,monthly:125,tx:[],color:'sky',hasGoal:true,until:8}],
+    fixed:[{id:uid(),name:'Rent',cost:3800,on:true},{id:uid(),name:'Cats',cost:500,on:true},{id:uid(),name:'Therapy (100 EUR)',cost:450,on:true},
+           {id:uid(),name:'Internet & phone',cost:100,on:true},{id:uid(),name:'HBO (my 3/4)',cost:29.99,on:true},{id:uid(),name:'Apple Music (my 1/2)',cost:23,on:true,from:'2027-02'},
+           {id:uid(),name:'iCloud',cost:49.99,on:true},{id:uid(),name:'Gmail',cost:8.99,on:true}],
+    plan, months:{}};
 }
 function migrate(x){
   const d=starter();
@@ -374,7 +390,7 @@ function migrate(x){
   x.pots.forEach((p,i)=>{p.tx=p.tx||[];if(!p.color)p.color=defC[p.id]||order[i%order.length];if(p.hasGoal==null)p.hasGoal=true;if(p.until===undefined)p.until=(x.settings&&x.settings.potMonthsEnd)||0});
   for(const h of x.holdings)if(h.balance==null){let t=0;for(const y in x.invested)t+=num((x.invested[y].by||{})[h.id]);h.balance=+t.toFixed(2)}
   for(const t of x.invTx)if(t.kind&&!t.key)t.key='hold:'+(t.hid||'');
-  x.settings.appearance=x.settings.appearance||'auto';if(x.settings.buffer==null)x.settings.buffer=500;
+  x.settings.appearance=x.settings.appearance||'auto';if(!x.settings.wfReset){x.settings.wfTravel='';x.settings.wfSafety='';x.settings.wfCore='';x.settings.wfReset=true}if(x.settings.buffer==null)x.settings.buffer=500;
   x.v=3;return x;
 }
 
@@ -395,7 +411,7 @@ async function flush(){
   saving=false;if(pending){pending=false;flush()}
 }
 async function boot(){
-  const l=loadLocal();S=l?migrate(l):starter();applyScheme();render();setSync('Saved on this device',false);
+  const l=loadLocal(),wasOld=!l||l.v!==3;S=l?migrate(l):starter();if(wasOld)saveLocal();applyScheme();render();setSync('Saved on this device',false);
   try{
     if(!window.claude||!window.claude.use)return;
     const db=await window.claude.use('db');const user=await window.claude.use('user');
@@ -407,7 +423,7 @@ async function boot(){
       if(snap.exists){
         if(snap.metadata.hasPendingWrites)return;
         const nx=JSON.stringify(snap.data());if(nx===JSON.stringify(S)){setSync('Synced',true);return}
-        S=migrate(JSON.parse(nx));saveLocal();applyScheme();if(!editing)render();setSync('Synced',true);
+        const raw=JSON.parse(nx);S=migrate(raw);saveLocal();applyScheme();if(!editing)render();setSync('Synced',true);if(raw.v!==3)flush();
       }else if(!snap.metadata.fromCache)flush();
     },()=>{clearTimeout(t);setSync('Saved on this device',false)});
   }catch(e){}
@@ -632,6 +648,7 @@ function restore(before){S=migrate(JSON.parse(before));save();applyScheme();
   if(editing==='pot'&&PT&&PT.id&&S.pots.some(p=>p.id===PT.id)){PT.view='view';PT.draft=null;drawPot()}
   else if(editing==='safety'){SF.view='view';drawSafety()}
   else if(editing==='inv'){if(IV.hid&&!S.holdings.some(h=>h.id===IV.hid))IV={view:'list'};else IV.view=IV.hid?'hold':'list';drawInvest()}
+  else if(editing==='set'){render();drawSettings()}
   else if(editing&&editing!=='anim')hide();else render();
   toast('Undone')}
 
@@ -683,7 +700,7 @@ function ring(size,pct,emoji,color,stroke=5,fs=24){
 const chip=(e,color,size)=>`<span class="chip" style="${color?'background:'+tint(color)+';':''}${size?`width:${size}px;height:${size}px;font-size:${Math.round(size*.45)}px`:''}" aria-hidden="true">${esc(e)}</span>`;
 const potPct=p=>hasGoal(p)?num(p.balance)/num(p.target):null;
 const potSub=p=>`+${nf.format(num(p.monthly))} / mo · ${hasGoal(p)?'goal '+nf.format(num(p.target)):'no goal'}`;
-const potRow=p=>`<button class="row" data-act="pot" data-id="${esc(p.id)}" data-dest="pot:${esc(p.id)}">${ring(42,potPct(p),p.emoji,p.color,4,17)}<span class="m"><span class="n">${esc(p.name)}</span><span class="d">${potSub(p)}</span></span><span class="v" data-v>${fmt(p.balance)}</span></button>`;
+const potRow=p=>`<button class="row" data-act="pot" data-id="${esc(p.id)}" data-dest="pot:${esc(p.id)}">${ring(42,potPct(p),p.emoji,p.color,4,17)}<span class="m"><span class="n">${esc(p.name)}</span><span class="d">${potSub(p)}</span></span><span class="v" data-v>${fmt(p.balance)}</span>${GO}</button>`;
 const holdIcon=h=>h&&h.kind==='sat'?'🛰️':'📈';
 function safetyEta(){
   const st=S.settings,gap=st.goal-S.safety;if(gap<=0)return 'Reached ✓';if(!(st.safetyMonthly>0))return '—';
@@ -793,32 +810,43 @@ function monthsHtml(){
   <div class="lab"><span>This month and before</span></div><div class="card">${past.map(row).join('')}</div>
   ${fut.length?`<div class="lab"><span>Coming up</span></div><div class="card">${fut.map(row).join('')}</div>`:''}`;
 }
+const SETSECS=[['plan','🧭','Your plan',()=>`Safety ${nf.format(S.settings.safetyMonthly)} · core ${nf.format(S.settings.core)} · satellites ${nf.format(S.settings.sat)}`],
+  ['inv','📈','Investments',()=>`${S.holdings.filter(h=>h.on).length} active · ${S.holdings.filter(h=>h.kind==='sat'&&h.on).length} satellites`],
+  ['pots','🎁','Pots',()=>`${S.pots.length} pots`],
+  ['fixed','🏠','Fixed costs',()=>`${fmt(fixedFor(focusKey()))} a month now`],
+  ['salary','💼','Planned salary',()=>{const v=Object.values(S.plan);return v.length?`${nf.format(Math.max(...v))} → ${nf.format(v[v.length-1])}`:'Not set'}],
+  ['bonus','✨','Bonus & tax return',()=>S.settings.wfTravel===''&&S.settings.wfSafety===''&&S.settings.wfCore===''?'Not set':'Split set'],
+  ['app','⚙️','App settings',()=>({auto:'Appearance: Auto',light:'Appearance: Light',dark:'Appearance: Dark'})[S.settings.appearance]]];
 function settingsHtml(){
-  const st=S.settings,f=(id,l,v,extra='',u='zł')=>`<label class="frow" for="${id}"><span>${l}</span><span class="fin"><input id="${id}" class="field" inputmode="decimal" value="${esc(u==='zł'?nf.format(num(v)):v)}" ${extra}><em>${u}</em></span></label>`;
   return `<div class="ph"><div><div class="s">Money Plan</div><h1 class="t">Settings</h1></div></div>
-  <div class="lab"><span>Your plan</span></div>
-  <div class="card">${f('s-goal','Safety net goal',st.goal)}${f('s-saf','Safety net every payday',st.safetyMonthly)}<label class="frow"><span>Keep saving after the goal</span><input type="checkbox" class="sw" id="s-keep" ${st.keepSaving?'checked':''}></label>${f('s-core','Core every payday',st.core)}${f('s-sat','Satellites every payday',st.sat)}${f('s-card','Usual card bill',st.card)}${f('s-buf','Keep on main card',st.buffer)}</div>
-  <div class="lab"><span>Investments</span><button data-act="hadd">＋ Satellite</button></div>
-  <div class="card" style="padding:6px 16px">${S.holdings.map(h=>`<div class="frow" style="flex-wrap:wrap"><input type="checkbox" class="sw" data-hx="on" data-id="${esc(h.id)}" ${h.on?'checked':''} aria-label="Active"><input class="field" style="flex:2 1 140px;text-align:left;max-width:none" data-hx="name" data-id="${esc(h.id)}" value="${esc(h.name)}" aria-label="Name"><select class="field" style="flex:1 1 90px;max-width:none" data-hx="kind" data-id="${esc(h.id)}" aria-label="Type"><option value="core" ${h.kind==='core'?'selected':''}>Core</option><option value="sat" ${h.kind==='sat'?'selected':''}>Satellite</option></select><button class="link" data-act="hdel" data-id="${esc(h.id)}">Remove</button></div>`).join('')}</div>
-  <div class="lab"><span>Pots</span><button data-act="newpot">＋ New pot</button></div>
-  <div class="card">${S.pots.map(p=>`<button class="row" data-act="potedit" data-id="${esc(p.id)}">${chip(p.emoji,p.color)}<span class="m"><span class="n">${esc(p.name)}</span><span class="d">${potSub(p)} · ${p.until?'until '+MONTHS[p.until-1]:'every month'}</span></span>${GO}</button>`).join('')}</div>
-  <div class="lab"><span>Fixed costs · ${fmt(fixedFor(focusKey()))} now</span><button data-act="fxadd">＋ Cost</button></div>
-  <div class="card" style="padding:6px 16px">${S.fixed.map(x=>`<div class="frow" style="flex-wrap:wrap"><input type="checkbox" class="sw" data-fx="on" data-id="${esc(x.id)}" ${x.on?'checked':''} aria-label="Active"><input class="field" style="flex:2 1 130px;text-align:left;max-width:none" data-fx="name" data-id="${esc(x.id)}" value="${esc(x.name)}" aria-label="Name"><span class="fin" style="flex:1 1 90px"><input class="field" style="width:100%" inputmode="decimal" data-fx="cost" data-id="${esc(x.id)}" value="${esc(nf.format(num(x.cost)))}" aria-label="Cost"><em>zł</em></span><input class="field" style="flex:1 1 100px;max-width:none" placeholder="from 2027-02" data-fx="from" data-id="${esc(x.id)}" value="${esc(x.from||'')}" aria-label="Starts (year-month)"><button class="link" data-act="fxdel" data-id="${esc(x.id)}">Remove</button></div>`).join('')}</div>
-  <div class="lab"><span>Planned salary (net)</span><button data-act="addMonth">＋ Month</button></div>
-  <div class="card">${Object.keys(S.plan).sort().map(k=>f('pl-'+k,label(k),S.plan[k],`data-pl="${k}"`)).join('')||'<p class="small mute" style="margin:14px 0">No months yet.</p>'}</div>
-  <div class="lab"><span>Bonus &amp; tax return auto split</span></div>
-  <div class="card">${f('s-wt','To travel',st.wfTravel,'','%')}${f('s-ws','To safety net',st.wfSafety,'','%')}${f('s-wc','Core share of investing',st.wfCore,'','%')}</div>
-  <button class="btn" style="margin:16px 0" data-act="saveSettings">Save settings</button>
-  <div class="lab"><span>App</span><span id="sync" class="small"></span></div>
-  <div class="card pad"><div class="small mute" style="margin-bottom:8px">Appearance</div><div class="seg" style="justify-content:flex-start;margin:0"><div role="radiogroup" aria-label="Appearance" data-ind="appear" style="grid-template-columns:1fr 1fr 1fr;width:300px">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button role="radio" aria-checked="${st.appearance===v}" class="${st.appearance===v?'on':''}" data-act="appear" data-v="${v}">${l}</button>`).join('')}</div></div>
-  <div class="small mute" style="margin:16px 0 8px">Back up or move your data</div><button class="ghost" data-act="copy">Copy my data</button>
-  <label for="imp" style="margin-top:12px">Paste data to import</label><textarea id="imp" placeholder='{"v":3,…}'></textarea><button class="ghost" style="margin-top:8px" data-act="import">Import</button></div>`;
+  <div class="card">${SETSECS.map(([k,e,t,sub])=>`<button class="row" data-act="setsec" data-s="${k}">${chip(e)}<span class="m"><span class="n">${t}</span><span class="d">${esc(sub())}</span></span>${GO}</button>`).join('')}</div>
+  <p class="small mute" style="text-align:center;margin-top:14px" id="sync"></p>`;
+}
+const sf=(id,l,v,extra='',u='zł')=>`<label class="frow" for="${id}"><span>${l}</span><span class="fin"><input id="${id}" class="field" inputmode="decimal" value="${esc(v===''||v==null?'':u==='zł'?nf.format(num(v)):v)}" placeholder="${u==='%'?'—':'0'}" ${extra}><em>${u}</em></span></label>`;
+let SETSEC=null;
+function openSettings(k){SETSEC=k;editing='set';drawSettings();show()}
+function drawSettings(){
+  const st=S.settings,k=SETSEC,[,,title]=SETSECS.find(x=>x[0]===k),saveBtn=`<button class="edit" data-act="saveSettings">Save</button>`;
+  let body='',foot=true;
+  if(k==='plan')body=`<div class="card">${sf('s-goal','Safety net goal',st.goal)}${sf('s-saf','Safety net every payday',st.safetyMonthly)}<label class="frow"><span>Keep saving after the goal</span><input type="checkbox" class="sw" id="s-keep" ${st.keepSaving?'checked':''}></label>${sf('s-core','Core every payday',st.core)}${sf('s-sat','Satellites every payday',st.sat)}${sf('s-card','Usual card bill',st.card)}${sf('s-buf','Keep on main card',st.buffer)}</div>`;
+  else if(k==='inv')body=`<div class="card" style="padding:6px 16px">${S.holdings.map(h=>`<div class="frow" style="flex-wrap:wrap"><input type="checkbox" class="sw" data-hx="on" data-id="${esc(h.id)}" ${h.on?'checked':''} aria-label="Active"><input class="field" style="flex:2 1 140px;text-align:left;max-width:none" data-hx="name" data-id="${esc(h.id)}" value="${esc(h.name)}" aria-label="Name"><select class="field" style="flex:1 1 90px;max-width:none" data-hx="kind" data-id="${esc(h.id)}" aria-label="Type"><option value="core" ${h.kind==='core'?'selected':''}>Core</option><option value="sat" ${h.kind==='sat'?'selected':''}>Satellite</option></select><button class="link" data-act="hdel" data-id="${esc(h.id)}">Remove</button></div>`).join('')}</div><button class="ghost" data-act="hadd" style="align-self:flex-start">＋ Add satellite</button>`;
+  else if(k==='pots'){foot=false;body=`<div class="card">${S.pots.map(p=>`<button class="row" data-act="potedit" data-id="${esc(p.id)}">${chip(p.emoji,p.color)}<span class="m"><span class="n">${esc(p.name)}</span><span class="d">${potSub(p)} · ${p.until?'until '+MONTHS[p.until-1]:'every month'}</span></span>${GO}</button>`).join('')}</div><button class="ghost" data-act="newpot" style="align-self:flex-start">＋ New pot</button>`}
+  else if(k==='fixed')body=`<p class="small mute" style="margin:4px 4px 10px">${fmt(fixedFor(focusKey()))} a month now</p><div class="card" style="padding:6px 16px">${S.fixed.map(x=>`<div class="frow" style="flex-wrap:wrap"><input type="checkbox" class="sw" data-fx="on" data-id="${esc(x.id)}" ${x.on?'checked':''} aria-label="Active"><input class="field" style="flex:2 1 130px;text-align:left;max-width:none" data-fx="name" data-id="${esc(x.id)}" value="${esc(x.name)}" aria-label="Name"><span class="fin" style="flex:1 1 90px"><input class="field" style="width:100%" inputmode="decimal" data-fx="cost" data-id="${esc(x.id)}" value="${esc(nf.format(num(x.cost)))}" aria-label="Cost"><em>zł</em></span><input class="field" style="flex:1 1 100px;max-width:none" placeholder="from 2027-02" data-fx="from" data-id="${esc(x.id)}" value="${esc(x.from||'')}" aria-label="Starts (year-month)"><button class="link" data-act="fxdel" data-id="${esc(x.id)}">Remove</button></div>`).join('')}</div><button class="ghost" data-act="fxadd" style="align-self:flex-start">＋ Add cost</button>`;
+  else if(k==='salary')body=`<div class="card">${Object.keys(S.plan).sort().map(m=>sf('pl-'+m,label(m),S.plan[m],`data-pl="${m}"`)).join('')||'<p class="small mute" style="margin:14px 0">No months yet.</p>'}</div><button class="ghost" data-act="addMonth" style="align-self:flex-start">＋ Add month</button>`;
+  else if(k==='bonus')body=`<p class="small mute" style="margin:4px 4px 10px">Optional. Leave empty for now: extra income is added to your salary on payday and sorted with it.</p><div class="card">${sf('s-wt','To travel',st.wfTravel,'','%')}${sf('s-ws','To safety net',st.wfSafety,'','%')}${sf('s-wc','Core share of investing',st.wfCore,'','%')}</div>`;
+  else if(k==='app'){foot=false;body=`<div class="card pad"><div class="small mute" style="margin-bottom:8px">Appearance</div><div class="seg" style="justify-content:flex-start;margin:0"><div role="radiogroup" aria-label="Appearance" data-ind="appear" style="grid-template-columns:1fr 1fr 1fr;width:100%;max-width:300px">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button role="radio" aria-checked="${st.appearance===v}" class="${st.appearance===v?'on':''}" data-act="appear" data-v="${v}">${l}</button>`).join('')}</div></div>
+    <div class="small" style="margin-top:14px" id="sync"></div></div>
+    <div class="lab"><span>Back up or move your data</span></div><div class="card pad"><button class="ghost" data-act="copy">Copy my data</button><label for="imp" style="margin-top:12px">Paste data to import</label><textarea id="imp" placeholder='{"v":3,…}'></textarea><button class="ghost" style="margin-top:8px" data-act="import">Import</button></div>`}
+  setPanel(`${tbar(null,title,'Settings',foot?saveBtn:'')}${body}${foot?'<div class="foot"><button class="btn" data-act="saveSettings">Save</button></div>':''}`);setSync(syncText,syncOk);
 }
 function readSettingsLists(){
-  for(const i of document.querySelectorAll('#app [data-fx]')){const f=S.fixed.find(x=>x.id===i.dataset.id);if(!f)continue;const k=i.dataset.fx;f[k]=k==='on'?i.checked:k==='cost'?num(i.value):k==='from'?i.value.trim():i.value}
-  for(const i of document.querySelectorAll('#app [data-hx]')){const h=S.holdings.find(x=>x.id===i.dataset.id);if(!h)continue;const k=i.dataset.hx;h[k]=k==='on'?i.checked:i.value}
+  for(const i of document.querySelectorAll('[data-fx]')){const f=S.fixed.find(x=>x.id===i.dataset.id);if(!f)continue;const k=i.dataset.fx;f[k]=k==='on'?i.checked:k==='cost'?num(i.value):k==='from'?i.value.trim():i.value}
+  for(const i of document.querySelectorAll('[data-hx]')){const h=S.holdings.find(x=>x.id===i.dataset.id);if(!h)continue;const k=i.dataset.hx;h[k]=k==='on'?i.checked:i.value}
 }
-function readSettingsAll(){if(!$('s-goal'))return;const g=id=>num($(id).value),st=S.settings;st.goal=g('s-goal');st.safetyMonthly=g('s-saf');st.core=g('s-core');st.sat=g('s-sat');st.card=g('s-card');st.buffer=g('s-buf');st.keepSaving=$('s-keep').checked;st.wfTravel=g('s-wt');st.wfSafety=g('s-ws');st.wfCore=g('s-wc');readSettingsLists();for(const i of document.querySelectorAll('#app [data-pl]'))S.plan[i.dataset.pl]=num(i.value)}
+function readSettingsAll(){const st=S.settings,g=(id,f,pct)=>{const el=$(id);if(el)st[f]=pct&&el.value.trim()===''?'':num(el.value)};
+  g('s-goal','goal');g('s-saf','safetyMonthly');g('s-core','core');g('s-sat','sat');g('s-card','card');g('s-buf','buffer');g('s-wt','wfTravel',1);g('s-ws','wfSafety',1);g('s-wc','wfCore',1);
+  if($('s-keep'))st.keepSaving=$('s-keep').checked;readSettingsLists();for(const i of document.querySelectorAll('[data-pl]'))S.plan[i.dataset.pl]=num(i.value)}
+const reSettings=()=>{if(editing==='set')drawSettings();else render()};
 
 // ---------- full-screen sheets ----------
 const P=()=>$('panel');
@@ -1109,15 +1137,16 @@ document.addEventListener('click',async e=>{
   else if(a==='adsplit'){AD.step=3;drawAdd()}
   else if(a==='addone'){const r=adRemain();if(Math.abs(r)>=0.5){errToast(r>0?`Assign the last ${fmt(r)} first`:`That’s ${fmt(-r)} too much`);return}finishAdd(Object.entries(AD.split).map(([k,v])=>[k,num(v)]).filter(x=>x[1]>0))}
   // settings
-  else if(a==='appear'){readSettingsAll();S.settings.appearance=b.dataset.v;applyScheme();save();render()}
-  else if(a==='fxadd'){readSettingsAll();S.fixed.push({id:uid(),name:'New cost',cost:0,on:true});render()}
-  else if(a==='fxdel'){readSettingsAll();S.fixed=S.fixed.filter(x=>x.id!==b.dataset.id);render()}
-  else if(a==='hadd'){readSettingsAll();S.holdings.push({id:uid(),name:'New satellite',kind:'sat',on:true,balance:0});render()}
-  else if(a==='hdel'){readSettingsAll();S.holdings=S.holdings.filter(x=>x.id!==b.dataset.id);render()}
-  else if(a==='addMonth'){readSettingsAll();const ks=Object.keys(S.plan).sort();let nk;if(ks.length){const[y,m]=ks[ks.length-1].split('-').map(Number);nk=m===12?mk(y+1,1):mk(y,m+1)}else nk=focusKey();S.plan[nk]=ks.length?S.plan[ks[ks.length-1]]:0;render()}
-  else if(a==='saveSettings'){const before=stash();readSettingsAll();save();render();okToast('Settings saved',before)}
+  else if(a==='setsec')openSettings(b.dataset.s);
+  else if(a==='appear'){S.settings.appearance=b.dataset.v;applyScheme();save();render();reSettings()}
+  else if(a==='fxadd'){readSettingsAll();S.fixed.push({id:uid(),name:'New cost',cost:0,on:true});reSettings()}
+  else if(a==='fxdel'){readSettingsAll();S.fixed=S.fixed.filter(x=>x.id!==b.dataset.id);reSettings()}
+  else if(a==='hadd'){readSettingsAll();S.holdings.push({id:uid(),name:'New satellite',kind:'sat',on:true,balance:0});reSettings()}
+  else if(a==='hdel'){readSettingsAll();S.holdings=S.holdings.filter(x=>x.id!==b.dataset.id);reSettings()}
+  else if(a==='addMonth'){readSettingsAll();const ks=Object.keys(S.plan).sort();let nk;if(ks.length){const[y,m]=ks[ks.length-1].split('-').map(Number);nk=m===12?mk(y+1,1):mk(y,m+1)}else nk=focusKey();S.plan[nk]=ks.length?S.plan[ks[ks.length-1]]:0;reSettings()}
+  else if(a==='saveSettings'){const before=stash();readSettingsAll();save();render();if(editing==='set')drawSettings();okToast('Settings saved',before)}
   else if(a==='copy'){try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Data copied',{type:'ok'})}catch(err){$('imp').value=JSON.stringify(S);errToast('Couldn’t copy automatically. Select the text below and copy it')}}
-  else if(a==='import'){try{const x=JSON.parse($('imp').value);if(x&&x.settings&&x.pots){const before=stash();S=migrate(x);save();applyScheme();render();okToast('Data imported',before)}else errToast('That doesn’t look like Money Plan data')}catch(err){errToast('That text isn’t valid data. Paste everything you copied')}}
+  else if(a==='import'){try{const x=JSON.parse($('imp').value);if(x&&x.settings&&x.pots){const before=stash();S=migrate(x);save();applyScheme();hide();okToast('Data imported',before)}else errToast('That doesn’t look like Money Plan data')}catch(err){errToast('That text isn’t valid data. Paste everything you copied')}}
 });
 function redrawEdit(){const y=P().scrollTop;drawPotEdit(PT.id?S.pots.find(x=>x.id===PT.id):null);P().scrollTop=y}
 P().addEventListener('input',e=>{
