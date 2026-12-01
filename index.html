@@ -21,6 +21,8 @@
   --hover:rgba(255,255,255,.05);--press:rgba(255,255,255,.10);--btn2h:rgba(255,255,255,.14);--borderh:rgba(255,255,255,.18);--scrim:rgba(0,0,0,.5);color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
+html{overflow-x:hidden}
+.bgglow{contain:paint}
 body{background:var(--bg);color:var(--ink);font:15px/1.45 Figtree,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit}
 a{color:inherit}
@@ -74,7 +76,7 @@ button.row::before,.mrow::before{content:"";position:absolute;inset:2px -10px;bo
 input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 /* tabs with sliding pill */
 .tabbar{position:fixed;left:16px;right:16px;bottom:max(10px,env(safe-area-inset-bottom));z-index:6;max-width:568px;margin:0 auto;background:var(--nav);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--border);border-radius:999px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:5px;box-shadow:var(--floatsh)}
-.tabbar,.topnav,.seg>div{position:relative}
+.topnav,.seg>div{position:relative}
 .ind{position:absolute;top:4px;bottom:4px;left:0;border-radius:999px;background:var(--navon);pointer-events:none;z-index:0}
 .ind.mv{transition:transform .38s cubic-bezier(.3,1.3,.5,1),width .38s cubic-bezier(.3,1.3,.5,1)}
 .tabbar button,.topnav button{position:relative;z-index:1;border:0;background:none;border-radius:999px;padding:11px 0;font-size:13px;font-weight:500;color:var(--mute);cursor:pointer;transition:color .2s}
