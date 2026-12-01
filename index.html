@@ -128,6 +128,8 @@ input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-vis
 .sheet.on{visibility:visible;opacity:1;transition:opacity .25s}
 .panel{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;background:var(--bg);padding:max(14px,env(safe-area-inset-top)) 16px 20px;display:flex;flex-direction:column;transform:translateY(40px);transition:transform .34s cubic-bezier(.2,.9,.2,1)}
 .sheet.on .panel{transform:none}
+@media(max-width:699px){.sheet.push{background:transparent}.sheet.push .panel{transform:translateX(100%);transition:transform .38s cubic-bezier(.2,.9,.2,1);box-shadow:-20px 0 40px rgba(0,0,0,.25)}.sheet.push.on .panel{transform:none}
+  .wrap{transition:transform .38s cubic-bezier(.2,.9,.2,1)}body.pushed .wrap{transform:translateX(-24%)}}
 @media(min-width:700px){.panel{inset:4% auto auto 50%;width:560px;height:92%;border-radius:28px;transform:translate(-50%,24px);border:1px solid var(--border)}.sheet.on .panel{transform:translateX(-50%)}}
 .panel>*{position:relative;z-index:1}
 .pglow{position:absolute!important;z-index:0!important;left:0;right:0;top:-8%;height:60%;pointer-events:none;animation:breathe 7s ease-in-out infinite;transform-origin:50% 0}
@@ -824,7 +826,7 @@ function settingsHtml(){
 }
 const sf=(id,l,v,extra='',u='zł')=>`<label class="frow" for="${id}"><span>${l}</span><span class="fin"><input id="${id}" class="field" inputmode="decimal" value="${esc(v===''||v==null?'':u==='zł'?nf.format(num(v)):v)}" placeholder="${u==='%'?'—':'0'}" ${extra}><em>${u}</em></span></label>`;
 let SETSEC=null;
-function openSettings(k){SETSEC=k;editing='set';drawSettings();show()}
+function openSettings(k){SETSEC=k;editing='set';drawSettings();$('sheet').classList.add('push');document.body.classList.add('pushed');show()}
 function drawSettings(){
   const st=S.settings,k=SETSEC,[,,title]=SETSECS.find(x=>x[0]===k),saveBtn=`<button class="edit" data-act="saveSettings">Save</button>`;
   let body='',foot=true;
@@ -837,7 +839,7 @@ function drawSettings(){
   else if(k==='app'){foot=false;body=`<div class="card pad"><div class="small mute" style="margin-bottom:8px">Appearance</div><div class="seg" style="justify-content:flex-start;margin:0"><div role="radiogroup" aria-label="Appearance" data-ind="appear" style="grid-template-columns:1fr 1fr 1fr;width:100%;max-width:300px">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button role="radio" aria-checked="${st.appearance===v}" class="${st.appearance===v?'on':''}" data-act="appear" data-v="${v}">${l}</button>`).join('')}</div></div>
     <div class="small" style="margin-top:14px" id="sync"></div></div>
     <div class="lab"><span>Back up or move your data</span></div><div class="card pad"><button class="ghost" data-act="copy">Copy my data</button><label for="imp" style="margin-top:12px">Paste data to import</label><textarea id="imp" placeholder='{"v":3,…}'></textarea><button class="ghost" style="margin-top:8px" data-act="import">Import</button></div>`}
-  setPanel(`${tbar(null,title,'Settings',foot?saveBtn:'')}${body}${foot?'<div class="foot"><button class="btn" data-act="saveSettings">Save</button></div>':''}`);setSync(syncText,syncOk);
+  setPanel(`${tbar('close',title,'Settings',foot?saveBtn:'')}${body}${foot?'<div class="foot"><button class="btn" data-act="saveSettings">Save</button></div>':''}`);setSync(syncText,syncOk);
 }
 function readSettingsLists(){
   for(const i of document.querySelectorAll('[data-fx]')){const f=S.fixed.find(x=>x.id===i.dataset.id);if(!f)continue;const k=i.dataset.fx;f[k]=k==='on'?i.checked:k==='cost'?num(i.value):k==='from'?i.value.trim():i.value}
@@ -851,7 +853,7 @@ const reSettings=()=>{if(editing==='set')drawSettings();else render()};
 // ---------- full-screen sheets ----------
 const P=()=>$('panel');
 function show(){$('sheet').classList.add('on');document.body.style.overflow='hidden'}
-function hide(){$('sheet').classList.remove('on');document.body.style.overflow='';editing=null;closeMini(true);render()}
+function hide(){$('sheet').classList.remove('on');document.body.classList.remove('pushed');setTimeout(()=>{if(!$('sheet').classList.contains('on'))$('sheet').classList.remove('push')},400);document.body.style.overflow='';editing=null;closeMini(true);render()}
 const amountBox=(id,val,ph)=>`<div class="amount"><input id="${id}" inputmode="decimal" autocomplete="off" value="${esc(val===''||val==null?'':Math.round(num(val)*100)/100)}" placeholder="${esc(ph||'0')}" aria-label="Amount in złoty"><span>zł</span></div>`;
 const sugs=(f,list,cur)=>`<div class="sugs">${list.filter((s,i,arr)=>s&&s[0]>0&&arr.findIndex(t=>t&&t[0]>0&&Math.round(t[0])===Math.round(s[0]))===i).map(([v,t])=>`<button class="sug ${cur!==''&&cur!=null&&Math.round(num(cur))===Math.round(v)?'on':''}" data-act="sug" data-f="${f}" data-v="${Math.round(v*100)/100}">${t?esc(t)+' · ':''}${nf.format(Math.round(v))}</button>`).join('')}</div>`;
 const pglow=c=>c?`<div class="pglow" aria-hidden="true" style="background:radial-gradient(60% 60% at 50% 0%,${tint(c,dark()?.30:.22)} 0%,transparent 72%)"></div>`:'';
@@ -908,7 +910,7 @@ function potHint(p){const add=PT.mode==='add',a=num(PT.amt);if(!(a>0))return `${
 function drawPotEdit(p){
   const isNew=!p,D=PT.draft||(PT.draft=isNew?{emoji:'🎟️',name:'',color:'amber',monthly:100,hasGoal:false,target:1000,until:0}:{emoji:p.emoji,name:p.name,color:p.color,monthly:p.monthly,hasGoal:hasGoal(p),target:p.target||1000,until:p.until||0});
   const icons=ICONS.includes(D.emoji)?ICONS:[D.emoji,...ICONS.slice(0,-1)];
-  setPanel(`${tbar(isNew?null:'potview',isNew?'New pot':'Edit pot','',`<button class="edit" data-act="psave">${isNew?'Create':'Save'}</button>`)}
+  setPanel(`${tbar(PT.from==='set'?'setback':isNew?null:'potview',isNew?'New pot':'Edit pot',PT.from==='set'?'Pots':'',`<button class="edit" data-act="psave">${isNew?'Create':'Save'}</button>`)}
   <div class="idhead"><span class="bigicon" style="background:${tint(D.color)}" aria-hidden="true">${esc(D.emoji)}</span><label for="pe-name" style="position:absolute;left:-9999px">Pot name</label><input id="pe-name" data-pe="name" value="${esc(D.name)}" placeholder="Name your pot" autocomplete="off"></div>
   <div class="card"><div class="icons" role="radiogroup" aria-label="Icon">${icons.map(e=>`<button role="radio" aria-pressed="${D.emoji===e}" aria-checked="${D.emoji===e}" data-act="picon" data-v="${esc(e)}" aria-label="${esc(e)}">${esc(e)}</button>`).join('')}</div></div>
   <div class="card"><div class="swatches" role="radiogroup" aria-label="Pot colour">${Object.keys(HUES).map(c=>`<button style="background:${hue(c)}" aria-pressed="${D.color===c}" aria-label="${c}" data-act="pcolor" data-v="${c}">${D.color===c?'✓':''}</button>`).join('')}</div></div>
@@ -1053,8 +1055,9 @@ document.addEventListener('click',async e=>{
   else if(a==='safety')openSafety();
   else if(a==='invest')openInvest();
   else if(a==='pot')openPot(b.dataset.id);
-  else if(a==='potedit')openPot(b.dataset.id,'edit');
-  else if(a==='newpot'){PT={id:null,view:'edit',draft:null,del:false};editing='pot';drawPotEdit(null);show()}
+  else if(a==='potedit'){const fromSet=editing==='set';openPot(b.dataset.id,'edit');PT.from=fromSet?'set':null;drawPot()}
+  else if(a==='newpot'){const fromSet=editing==='set';PT={id:null,view:'edit',draft:null,del:false,from:fromSet?'set':null};editing='pot';drawPotEdit(null);show()}
+  else if(a==='setback'){VIEWDIR='back';editing='set';drawSettings()}
   else if(a==='addact')openAdd();
   else if(a==='allact')openAllAct();
   else if(a==='month'){closeMini(true);openMonth(b.dataset.k)}
@@ -1095,11 +1098,11 @@ document.addEventListener('click',async e=>{
   else if(a==='picon'){PT.draft.emoji=b.dataset.v;redrawEdit()}
   else if(a==='pcolor'){PT.draft.color=b.dataset.v;redrawEdit()}
   else if(a==='pgoal'){PT.draft.hasGoal=b.checked;redrawEdit()}
-  else if(a==='pdel'){if(!PT.del){PT.del=true;redrawEdit();return}const before=stash(),pn=(S.pots.find(x=>x.id===PT.id)||{}).name;S.pots=S.pots.filter(x=>x.id!==PT.id);save();hide();okToast(pn+' deleted',before)}
+  else if(a==='pdel'){if(!PT.del){PT.del=true;redrawEdit();return}const before=stash(),pn=(S.pots.find(x=>x.id===PT.id)||{}).name;S.pots=S.pots.filter(x=>x.id!==PT.id);save();if(PT.from==='set'){VIEWDIR='back';editing='set';drawSettings()}else hide();okToast(pn+' deleted',before)}
   else if(a==='psave'){const D=PT.draft;if(!D.name.trim()){$('pe-name').focus();errToast('Give the pot a name first');return}const before=stash();
     const fields={emoji:D.emoji||'•',name:D.name.trim(),color:D.color,monthly:num(D.monthly),hasGoal:!!D.hasGoal,target:D.hasGoal?num(D.target):0,until:+D.until||0};
-    if(!PT.id){const id=uid();S.pots.push({id,...fields,balance:0,tx:[]});save();PT={id,view:'view',mode:'add',amt:'',note:''};drawPot();okToast(fields.name+' created',before)}
-    else{const p=S.pots.find(x=>x.id===PT.id);Object.assign(p,fields);save();VIEWDIR='back';PT.view='view';PT.draft=null;drawPot();okToast(fields.name+' saved',before)}}
+    if(!PT.id){const id=uid();S.pots.push({id,...fields,balance:0,tx:[]});save();if(PT.from==='set'){VIEWDIR='back';editing='set';drawSettings()}else{PT={id,view:'view',mode:'add',amt:'',note:''};drawPot()}okToast(fields.name+' created',before)}
+    else{const p=S.pots.find(x=>x.id===PT.id);Object.assign(p,fields);save();VIEWDIR='back';if(PT.from==='set'){editing='set';drawSettings()}else{PT.view='view';PT.draft=null;drawPot()}okToast(fields.name+' saved',before)}}
   // safety
   else if(a==='sview'){VIEWDIR='back';SF.view='view';SF.amt='';drawSafety()}
   else if(a==='samount'){SF.view='amount';SF.mode=b.dataset.m;SF.amt='';SF.note='';drawSafety()}
