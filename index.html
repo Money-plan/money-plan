@@ -203,7 +203,9 @@ label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 .mrow{display:block;width:100%;text-align:left;background:none;border:0;padding:13px 0;cursor:pointer;position:relative}
 .mrow+.mrow{border-top:1px solid var(--line)}
 .mrow .h{display:flex;justify-content:space-between;font-size:15px}.mrow .h b{font-weight:500}
-.fxrow{gap:12px}.fxrow.off .fxmain{opacity:.45}
+.fxrow{gap:12px}.fxrow .go{margin-left:-2px}
+.link.fxdel{display:inline-flex;align-items:center;gap:6px;color:var(--coral);padding:10px 0 0;min-height:36px}.link.fxdel svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+@media(hover:hover){.link.fxdel:hover{color:var(--coral);opacity:.75}}.fxrow.off .fxmain{opacity:.45}
 .fxmain{flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:none;border:0;padding:4px 0;cursor:pointer;text-align:left}.fxmain .n{flex:1;min-width:0;font-weight:500;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fxmain .v{font-weight:600;white-space:nowrap}
 .more{width:32px;height:32px;border-radius:50%;border:0;background:none;display:grid;place-items:center;cursor:pointer;flex:none;margin-right:-6px;color:var(--mute);transition:background .15s}
 .more svg{width:18px;height:18px;fill:currentColor}
@@ -343,7 +345,7 @@ details.ovm .ov{margin-top:8px}
 <script>
 {
 const KEY='money-plan-v1';
-const APP_VERSION='2 Dec 2026 · 11:45';
+const APP_VERSION='2 Dec 2026 · 11:50';
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const MSHORT=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const nf={format:n=>{const r=Math.round(typeof n==='number'?n:num(n)),t=String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g,' ');return (r<0?'−':'')+t}};
@@ -843,7 +845,7 @@ function drawSettings(){
   else if(k==='inv')body=`<div class="card" style="padding:6px 16px">${S.holdings.map(h=>`<div class="frow" style="flex-wrap:wrap"><input type="checkbox" class="sw" data-hx="on" data-id="${esc(h.id)}" ${h.on?'checked':''} aria-label="Active"><input class="field" style="flex:2 1 140px;text-align:left;max-width:none" data-hx="name" data-id="${esc(h.id)}" value="${esc(h.name)}" aria-label="Name"><select class="field" style="flex:1 1 90px;max-width:none" data-hx="kind" data-id="${esc(h.id)}" aria-label="Type">${kindOpts(h.kind)}</select><button class="link" data-act="hdel" data-id="${esc(h.id)}">Remove</button></div>`).join('')}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" data-act="hadd">＋ Add satellite</button><button class="ghost" data-act="hadd" data-k="stock">＋ Add stock</button></div>`;
   else if(k==='pots'){foot=false;body=`<div class="card">${S.pots.map(p=>`<button class="row" data-act="potedit" data-id="${esc(p.id)}">${chip(p.emoji,p.color)}<span class="m"><span class="n">${esc(p.name)}</span><span class="d">${potSub(p)} · ${p.until?'until '+MONTHS[p.until-1]:'every month'}</span></span>${GO}</button>`).join('')}</div><button class="ghost" data-act="newpot" style="align-self:flex-start">＋ New pot</button>`}
   else if(k==='fixed'){foot=false;const tot=fixedFor(focusKey()),act=x=>x.on&&(!x.from||x.from<=focusKey());
-    const row=x=>`<div class="row fxrow${x.on?'':' off'}"><input type="checkbox" class="sw" data-act="fxtoggle" data-id="${esc(x.id)}" ${x.on?'checked':''} aria-label="${esc(x.name)} active"><button class="fxmain" data-act="fxedit" data-id="${esc(x.id)}"><span class="n">${esc(x.name)}</span><span class="v">${fmt(x.cost)}</span></button><button class="more" data-act="fxedit" data-id="${esc(x.id)}" aria-label="Edit ${esc(x.name)}">${DOTS}</button></div>`;
+    const row=x=>`<div class="row fxrow${x.on?'':' off'}"><input type="checkbox" class="sw" data-act="fxtoggle" data-id="${esc(x.id)}" ${x.on?'checked':''} aria-label="${esc(x.name)} active"><button class="fxmain" data-act="fxedit" data-id="${esc(x.id)}"><span class="n">${esc(x.name)}</span><span class="v">${fmt(x.cost)}</span></button>${GO}</div>`;
     const groups=FXCATS.map(([c,e,l])=>{const items=S.fixed.filter(x=>(x.cat||'other')===c);if(!items.length)return '';const sum=items.filter(act).reduce((a,x)=>a+num(x.cost),0);
       return `<div class="lab"><span>${e} ${l}</span><b>${fmt(sum)}</b></div><div class="card">${items.map(row).join('')}</div>`}).join('');
     body=`<div class="card pad" style="display:flex;justify-content:space-between;align-items:baseline"><span class="small mute">Every month now</span><span class="big" style="font-size:24px">${fmt(tot)}</span></div>
@@ -872,7 +874,8 @@ function openFixedCost(id,cat){FXNEW=cat||'other';
   openMini(`<h3>${isNew?'New fixed cost':'Edit fixed cost'}</h3><label for="fc-name" style="margin-top:12px">Name</label><input class="field" id="fc-name" value="${esc(f?f.name:'')}" placeholder="e.g. Rent" autocomplete="off">
     <label style="margin-top:12px">Group</label><div class="sugs" role="radiogroup" aria-label="Group" style="justify-content:flex-start;margin:0">${FXCATS.map(([c,e,l])=>`<button class="sug${(f?f.cat:FXNEW)===c?' on':''}" role="radio" aria-checked="${(f?f.cat:FXNEW)===c}" data-act="fxcat" data-v="${c}">${e} ${l}</button>`).join('')}</div>
     <label for="fc-cost" style="margin-top:12px">Amount every month</label><div class="fin field" style="justify-content:flex-start;padding:0 14px"><input id="fc-cost" inputmode="decimal" value="${esc(f?nf.format(num(f.cost)):'')}" placeholder="0" style="flex:1;border:0;background:transparent;font:inherit;font-size:16px;color:var(--ink);min-height:44px;outline:none"><em>zł</em></div>
-    <div class="btns" style="margin-top:16px">${isNew?'':'<button class="btn danger" data-act="mremove">Delete</button>'}<button class="btn" data-act="msave">${isNew?'Add':'Save'}</button></div>`,
+    ${isNew?'':'<button class="link fxdel" data-act="mremove"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Delete this cost</button>'}
+    <div class="btns" style="margin-top:16px"><button class="btn" data-act="msave">${isNew?'Add':'Save'}</button></div>`,
     {save:()=>{const name=$('fc-name').value.trim(),cost=num($('fc-cost').value),cat=($('mini').querySelector('[data-act=fxcat].on')||{}).dataset?.v||'other';if(!name){errToast('Give it a name first');$('fc-name').focus();return false}
       const before=stash();if(isNew)S.fixed.push({id:uid(),name,cost,cat,on:true});else Object.assign(f,{name,cost,cat});save();drawSettings();okToast(isNew?name+' added':name+' saved',before);return true},
      remove:isNew?null:()=>{const before=stash();S.fixed=S.fixed.filter(x=>x.id!==id);save();drawSettings();okToast(f.name+' deleted',before)}});
