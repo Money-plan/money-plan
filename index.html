@@ -339,7 +339,7 @@ details.ovm .ov{margin-top:8px}
 <script>
 {
 const KEY='money-plan-v1';
-const APP_VERSION='2 Dec 2026 · 11:20';
+const APP_VERSION='2 Dec 2026 · 11:20b';
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const MSHORT=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const nf={format:n=>{const r=Math.round(typeof n==='number'?n:num(n)),t=String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g,' ');return (r<0?'−':'')+t}};
@@ -818,7 +818,6 @@ function monthsHtml(){
   ${fut.length?`<div class="lab"><span>Coming up</span></div><div class="card">${fut.map(row).join('')}</div>`:''}`;
 }
 const SETSECS=[['plan','🧭','Your plan',()=>`Safety ${nf.format(S.settings.safetyMonthly)} · core ${nf.format(S.settings.core)} · satellites ${nf.format(S.settings.sat)}`],
-  ['pots','🎁','Pots',()=>`${S.pots.length} pots`],
   ['fixed','🏠','Fixed costs',()=>`${fmt(fixedFor(focusKey()))} a month now`],
   ['salary','💼','Planned salary',()=>{const v=Object.values(S.plan);return v.length?`${nf.format(Math.max(...v))} → ${nf.format(v[v.length-1])}`:'Not set'}],
   ['bonus','✨','Bonus & tax return',()=>S.settings.wfTravel===''&&S.settings.wfSafety===''&&S.settings.wfCore===''?'Not set':'Split set'],
