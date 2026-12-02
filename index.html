@@ -339,6 +339,7 @@ details.ovm .ov{margin-top:8px}
 <script>
 {
 const KEY='money-plan-v1';
+const APP_VERSION='2 Dec 2026 · 11:20';
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const MSHORT=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const nf={format:n=>{const r=Math.round(typeof n==='number'?n:num(n)),t=String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g,' ');return (r<0?'−':'')+t}};
@@ -841,6 +842,8 @@ function drawSettings(){
   else if(k==='bonus')body=`<p class="small mute" style="margin:4px 4px 10px">Optional. Leave empty for now: extra income is added to your salary on payday and sorted with it.</p><div class="card">${sf('s-wt','To travel',st.wfTravel,'','%')}${sf('s-ws','To safety net',st.wfSafety,'','%')}${sf('s-wc','Core share of investing',st.wfCore,'','%')}</div>`;
   else if(k==='app'){foot=false;body=`<div class="card pad"><div class="small mute" style="margin-bottom:8px">Appearance</div><div class="seg" style="justify-content:flex-start;margin:0"><div role="radiogroup" aria-label="Appearance" data-ind="appear" style="grid-template-columns:1fr 1fr 1fr;width:100%;max-width:300px">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button role="radio" aria-checked="${st.appearance===v}" class="${st.appearance===v?'on':''}" data-act="appear" data-v="${v}">${l}</button>`).join('')}</div></div>
     <div class="small" style="margin-top:14px" id="sync"></div></div>
+    <div class="card"><button class="row" data-act="reload">${chip('🔄')}<span class="m"><span class="n">Reload app</span><span class="d">Get the latest version · your data stays</span></span>${GO}</button></div>
+    <p class="small mute" style="margin:2px 4px 0">Version ${APP_VERSION}</p>
     <div class="lab"><span>Back up or move your data</span></div><div class="card pad"><button class="ghost" data-act="copy">Copy my data</button><label for="imp" style="margin-top:12px">Paste data to import</label><textarea id="imp" placeholder='{"v":3,…}'></textarea><button class="ghost" style="margin-top:8px" data-act="import">Import</button></div>`}
   setPanel(`${tbar('close',title,'Settings')}${body}${foot?'<div class="foot"><button class="btn" data-act="saveSettings">Save</button></div>':''}`);setSync(syncText,syncOk);
 }
@@ -1151,6 +1154,7 @@ document.addEventListener('click',async e=>{
   else if(a==='addone'){const r=adRemain();if(Math.abs(r)>=0.5){errToast(r>0?`Assign the last ${fmt(r)} first`:`That’s ${fmt(-r)} too much`);return}finishAdd(Object.entries(AD.split).map(([k,v])=>[k,num(v)]).filter(x=>x[1]>0))}
   // settings
   else if(a==='setsec')openSettings(b.dataset.s);
+  else if(a==='reload'){saveLocal();toast('Reloading…');setTimeout(()=>{if(window.claude)location.reload();else{const u=new URL(location.href);u.searchParams.set('v',Date.now());location.replace(u.toString())}},400)}
   else if(a==='appear'){S.settings.appearance=b.dataset.v;applyScheme();save();render();reSettings()}
   else if(a==='fxadd'){readSettingsAll();S.fixed.push({id:uid(),name:'New cost',cost:0,on:true});reSettings()}
   else if(a==='fxdel'){readSettingsAll();S.fixed=S.fixed.filter(x=>x.id!==b.dataset.id);reSettings()}
