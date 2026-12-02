@@ -30,7 +30,9 @@
   --hover:rgba(255,255,255,.05);--press:rgba(255,255,255,.10);--btn2h:rgba(255,255,255,.14);--borderh:rgba(255,255,255,.18);--scrim:rgba(0,0,0,.5);color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-html{overflow-x:hidden;background:var(--bg);min-height:100%}
+html{overflow-x:hidden;background:var(--bg);height:100%}
+body{min-height:100%}
+.wrap{min-height:100vh;min-height:100dvh}
 :root{--tabb:max(8px,calc(env(safe-area-inset-bottom) - 14px))}
 .bgglow{inset:-2px}
 .bgglow{contain:paint}
@@ -345,7 +347,7 @@ details.ovm .ov{margin-top:8px}
 <script>
 {
 const KEY='money-plan-v1';
-const APP_VERSION='2 Dec 2026 · 11:50';
+const APP_VERSION='2 Dec 2026 · 11:55';
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const MSHORT=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const nf={format:n=>{const r=Math.round(typeof n==='number'?n:num(n)),t=String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g,' ');return (r<0?'−':'')+t}};
