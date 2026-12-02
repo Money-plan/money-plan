@@ -361,7 +361,7 @@ const dark=()=>document.documentElement.dataset.scheme==='dark';
 const hue=n=>(HUES[n]||HUES.sage)[dark()?1:0];
 const rgba=(h,a)=>{h=h.replace('#','');return `rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${a})`};
 const tint=(n,a)=>rgba(hue(n),a??(dark()?.16:.13));
-const GREY=()=>dark()?['#6C6C75','#45454C']:['#9C9CA4','#C9C9CF'];
+const GREY=()=>dark()?['#6C6C75','#45454C','#8E8E99']:['#9C9CA4','#C9C9CF','#7A7A84'];
 const ICONS=['🎂','🎁','🎄','✈️','🏖️','🎟️','🏠','🚗','🐱','🐶','💻','📱','👗','💄','🎓','🏋️','🍽️','🎮','💍','🩺','🛠️','🌱','📚','💰'];
 
 // Starting data for a fresh browser: Maryna's own setup, so a new device never starts empty.
@@ -439,6 +439,8 @@ const potDue=(p,k)=>!p.until||+k.split('-')[1]<=+p.until;
 const anyPotDue=k=>S.pots.some(p=>potDue(p,k));
 const sats=()=>S.holdings.filter(h=>h.on&&h.kind==='sat');
 const coreH=()=>S.holdings.find(h=>h.on&&h.kind==='core')||S.holdings.find(h=>h.kind==='core');
+const KINDS={core:'Core',sat:'Satellite',stock:'Stock'},kindOf=h=>h&&KINDS[h.kind]?h.kind:'core',kindLabel=h=>KINDS[kindOf(h)];
+const kindOpts=v=>Object.entries({core:'Core',sat:'Satellite',stock:'Stock'}).map(([k,l])=>`<option value="${k}" ${v===k?'selected':''}>${l}</option>`).join('');
 const holdSum=k=>S.holdings.filter(h=>!k||h.kind===k).reduce((a,h)=>a+num(h.balance),0);
 const bumpHold=(id,a)=>{const h=S.holdings.find(x=>x.id===id);if(h)h.balance=+(num(h.balance)+a).toFixed(2)};
 const short=h=>h?h.name.split(' ·')[0]:'';
@@ -477,9 +479,9 @@ function calc(k,d){
   const auto=H.filter(h=>d.inv[h.id]===''||d.inv[h.id]==null),w=h=>Math.max(1,h.kind==='core'?num(st.core):num(st.sat)),W=auto.reduce((a,h)=>a+w(h),0);
   if(auto.length&&W>0){const pool=Math.floor(rest);let left=pool;auto.forEach((h,i)=>{const a=i===auto.length-1?left:Math.round(pool*w(h)/W);by[h.id]=a;left-=a});rest=+(rest-pool).toFixed(2)}
   o.by=by;o.core=0;o.sat=0;const satBy={};
-  for(const id in by){const h=S.holdings.find(x=>x.id===id);if(h&&h.kind==='sat'){o.sat+=by[id];satBy[id]=by[id]}else o.core+=by[id]}
+  o.stock=0;for(const id in by){const h=S.holdings.find(x=>x.id===id),kd=kindOf(h);if(kd==='sat'){o.sat+=by[id];satBy[id]=by[id]}else if(kd==='stock')o.stock+=by[id];else o.core+=by[id]}
   o.left=rest;
-  o.T={safety:o.safety,pots:{...o.pots},core:o.core,sat:o.sat,by:{...by},satBy,spend:o.left};
+  o.T={safety:o.safety,pots:{...o.pots},core:o.core,sat:o.sat,stock:o.stock,by:{...by},satBy,spend:o.left};
   return o;
 }
 function apply(k,d){
@@ -487,7 +489,7 @@ function apply(k,d){
   S.safety=+(S.safety+T.safety).toFixed(2);if(T.safety)S.safetyTx.unshift({id:uid(),d:today(),t:now,a:T.safety,note:nt,src:tag});
   for(const p of S.pots){const a=T.pots[p.id]||0;if(!a)continue;p.balance=+(num(p.balance)+a).toFixed(2);p.tx.unshift({id:uid(),d:today(),t:now,a,note:nt,src:tag})}
   const I=S.invested[yr]=S.invested[yr]||{core:0,sat:0,by:{}};I.by=I.by||{};
-  for(const id in T.by){const a=T.by[id];if(!a)continue;const h=S.holdings.find(x=>x.id===id),kind=h&&h.kind==='sat'?'sat':'core';I[kind]+=a;I.by[id]=(I.by[id]||0)+a;bumpHold(id,a);S.invTx.unshift({id:uid(),d:today(),t:now,a,kind,hid:id,key:'hold:'+id,note:nt,src:tag})}
+  for(const id in T.by){const a=T.by[id];if(!a)continue;const h=S.holdings.find(x=>x.id===id),kind=kindOf(h);I[kind]=(I[kind]||0)+a;I.by[id]=(I.by[id]||0)+a;bumpHold(id,a);S.invTx.unshift({id:uid(),d:today(),t:now,a,kind,hid:id,key:'hold:'+id,note:nt,src:tag})}
   S.months[k]={done:true,draft:d,applied:JSON.parse(JSON.stringify(T)),salary:r.salary,income:r.income,free:r.free,fixed:r.fixed,doneAt:today(),ticks:{}};
   if(num(d.salary))S.plan[k]=num(d.salary);
   save();
@@ -497,13 +499,13 @@ function undo(k){
   S.safety=+(S.safety-T.safety).toFixed(2);S.safetyTx=S.safetyTx.filter(t=>t.src!==tag);
   for(const p of S.pots){p.balance=+(num(p.balance)-(T.pots[p.id]||0)).toFixed(2);p.tx=p.tx.filter(t=>t.src!==tag)}
   const I=S.invested[yr];
-  if(T.by){for(const id in T.by){const a=T.by[id];const h=S.holdings.find(x=>x.id===id),kind=h&&h.kind==='sat'?'sat':'core';if(I){I[kind]-=a;I.by[id]=(I.by[id]||0)-a}bumpHold(id,-a)}}
+  if(T.by){for(const id in T.by){const a=T.by[id];const h=S.holdings.find(x=>x.id===id),kind=kindOf(h);if(I){I[kind]=(I[kind]||0)-a;I.by[id]=(I.by[id]||0)-a}bumpHold(id,-a)}}
   else if(I){I.core-=T.core;I.sat-=T.sat;I.by=I.by||{};if(m.coreId){I.by[m.coreId]=(I.by[m.coreId]||0)-T.core;bumpHold(m.coreId,-T.core)}for(const id in (T.satBy||{})){I.by[id]=(I.by[id]||0)-T.satBy[id];bumpHold(id,-T.satBy[id])}}
   S.invTx=S.invTx.filter(t=>t.src!==tag);
   S.months[k]={done:false,draft:m.draft};save();
 }
 // ---------- manual moves ----------
-function addInvest(hid,a,note){const h=S.holdings.find(x=>x.id===hid);if(!h)return;const kind=h.kind==='sat'?'sat':'core',yr=today().slice(0,4),I=S.invested[yr]=S.invested[yr]||{core:0,sat:0,by:{}};I.by=I.by||{};I[kind]+=a;I.by[hid]=(I.by[hid]||0)+a;bumpHold(hid,a);S.invTx.unshift({id:uid(),d:today(),t:Date.now(),a:+a.toFixed(2),kind,hid,key:'hold:'+hid,note})}
+function addInvest(hid,a,note){const h=S.holdings.find(x=>x.id===hid);if(!h)return;const kind=kindOf(h),yr=today().slice(0,4),I=S.invested[yr]=S.invested[yr]||{core:0,sat:0,by:{}};I.by=I.by||{};I[kind]=(I[kind]||0)+a;I.by[hid]=(I.by[hid]||0)+a;bumpHold(hid,a);S.invTx.unshift({id:uid(),d:today(),t:Date.now(),a:+a.toFixed(2),kind,hid,key:'hold:'+hid,note})}
 function moveBucket(key,a,note){
   if(!a)return;const t=Date.now();
   if(key==='safety'){S.safety=+(S.safety+a).toFixed(2);S.safetyTx.unshift({id:uid(),d:today(),t,a:+a.toFixed(2),note})}
@@ -518,7 +520,7 @@ function changeTx(key,id,newA,newNote){
   const t=findTx(key,id);if(!t)return;const diff=+(newA-t.a).toFixed(2);
   if(diff){if(key==='safety')S.safety=+(S.safety+diff).toFixed(2);
     else if(key.startsWith('pot:')){const p=S.pots.find(x=>'pot:'+x.id===key);p.balance=+(num(p.balance)+diff).toFixed(2)}
-    else{const hid=t.hid;bumpHold(hid,diff);if(!t.corr){const yr=(t.d||today()).slice(0,4),I=S.invested[yr];if(I){I[t.kind==='sat'?'sat':'core']+=diff;I.by[hid]=(I.by[hid]||0)+diff}}}}
+    else{const hid=t.hid;bumpHold(hid,diff);if(!t.corr){const yr=(t.d||today()).slice(0,4),I=S.invested[yr];if(I){I[t.kind||'core']=(I[t.kind||'core']||0)+diff;I.by[hid]=(I.by[hid]||0)+diff}}}}
   t.a=+newA.toFixed(2);if(newNote!=null)t.note=newNote;
 }
 function deleteTx(key,id){
@@ -534,8 +536,8 @@ function go(n){const s=steps();W.anim=true;W.dir=n>W.i?1:-1;W.i=Math.max(0,Math.
 function leftAfter(cur,r){return cur==='safety'?r.restBeforeInv:r.left}
 function overview(r){
   const s=steps(),cur=s[W.i];
-  const val={salary:fmt(r.income),card:'− '+fmt(r.card),plan:fmt(r.free),pots:fmt(r.potsTotal),safety:fmt(r.safety),invest:fmt(r.core+r.sat)};
-  const skip={pots:r.potsTotal===0,safety:r.safety===0,invest:r.core+r.sat===0};
+  const val={salary:fmt(r.income),card:'− '+fmt(r.card),plan:fmt(r.free),pots:fmt(r.potsTotal),safety:fmt(r.safety),invest:fmt(r.core+r.sat+r.stock)};
+  const skip={pots:r.potsTotal===0,safety:r.safety===0,invest:r.core+r.sat+r.stock===0};
   const rows=s.filter(x=>val[x]!==undefined).map(x=>{const i=s.indexOf(x),st=i<W.i?(skip[x]?'skip':'done'):i===W.i?'cur':'todo';
     return `<li class="${st}" data-act="jump" data-i="${i}"><span><span class="st">${st==='done'?'✓':st==='skip'?'–':''}</span>${STEPNAME[x]}</span><b class="num">${st==='todo'?'~':''}${val[x]}</b></li>`}).join('');
   return `<div class="ov"><h3>${esc(label(W.k))} plan</h3><ul>${rows}</ul><div class="tot"><span>Left to sort</span><span class="num">${fmt(leftAfter(cur,r))}</span></div></div>`;
@@ -581,7 +583,7 @@ function drawWiz(){
   }else if(cur==='invest'){
     const nx=nextSat(k)[0],H=S.holdings.filter(h=>h.on||d.invOn.includes(h.id));
     body=head('Investments',`Available · ${fmt(r.restBeforeInv)}`,ovChip)+`<div class="card ilist" style="margin-top:14px">${H.map(h=>{const on=d.invOn.includes(h.id),man=d.inv[h.id]!==''&&d.inv[h.id]!=null;
-      return `<div class="irow ${on?'':'off'}"><input type="checkbox" class="ck" data-act="invck" data-id="${esc(h.id)}" ${on?'checked':''} aria-label="Invest in ${esc(h.name)} this month">${chip(h.kind==='core'?'📈':'🛰️')}<span style="flex:1;min-width:0"><span style="display:block;font-weight:500">${esc(short(h))}${h.id===nx?'<span class="tag">Next up</span>':''}</span><span class="small mute">${h.kind==='core'?'Core':'Satellite'}${on&&!man?' · auto':''}</span></span><label class="fin" style="margin:0"><input inputmode="decimal" data-inv="${esc(h.id)}" value="${on?nf.format(man?num(d.inv[h.id]):r.by[h.id]||0):''}" placeholder="0" ${on?'':'disabled'} aria-label="${esc(h.name)} amount"><em>zł</em></label></div>`}).join('')||'<p class="small mute" style="margin:14px 0">No investments yet. Add them in Settings.</p>'}</div>
+      return `<div class="irow ${on?'':'off'}"><input type="checkbox" class="ck" data-act="invck" data-id="${esc(h.id)}" ${on?'checked':''} aria-label="Invest in ${esc(h.name)} this month">${chip(holdIcon(h))}<span style="flex:1;min-width:0"><span style="display:block;font-weight:500">${esc(short(h))}${h.id===nx?'<span class="tag">Next up</span>':''}</span><span class="small mute">${kindLabel(h)}${on&&!man?' · auto':''}</span></span><label class="fin" style="margin:0"><input inputmode="decimal" data-inv="${esc(h.id)}" value="${on?nf.format(man?num(d.inv[h.id]):r.by[h.id]||0):''}" placeholder="0" ${on?'':'disabled'} aria-label="${esc(h.name)} amount"><em>zł</em></label></div>`}).join('')||'<p class="small mute" style="margin:14px 0">No investments yet. Add them in Settings.</p>'}</div>
       <p class="ctx" id="ctx">${invCtx(r)}</p>${Object.values(d.inv).some(v=>v!==''&&v!=null)?'<button class="link" data-act="invauto" style="align-self:center">Divide automatically again</button>':''}`;
     sec=`<button class="btn sec" data-act="wskip" data-f="invest">Skip investing this month</button>`;
   }else if(cur==='review'){
@@ -673,7 +675,7 @@ async function animateFlow(prev,T,msg,before){
   TAB='home';render();const done=()=>{const c=celebrate(prev);okToast(c?msg+' · '+c:msg,before)};
   if(RM()){done();return}
   editing='anim';window.scrollTo({top:0,behavior:'smooth'});
-  const items=[],inv=T.core+T.sat;
+  const items=[],inv=T.core+T.sat+(T.stock||0);
   const sEl=vis('[data-dest="safety"]');
   if(T.safety>0&&sEl)items.push({el:sEl,label:'🛟 +'+fmt(T.safety),from:prev.safety,to:S.safety});
   for(const p of S.pots){const a=(T.pots||{})[p.id]||0,el=vis(`[data-dest="pot:${CSS.escape(p.id)}"]`);if(a>0&&el)items.push({el,label:p.emoji+' +'+fmt(a),from:prev.pots[p.id],to:num(p.balance)})}
@@ -701,7 +703,7 @@ const chip=(e,color,size)=>`<span class="chip" style="${color?'background:'+tint
 const potPct=p=>hasGoal(p)?num(p.balance)/num(p.target):null;
 const potSub=p=>`+${nf.format(num(p.monthly))} / mo · ${hasGoal(p)?'goal '+nf.format(num(p.target)):'no goal'}`;
 const potRow=p=>`<button class="row" data-act="pot" data-id="${esc(p.id)}" data-dest="pot:${esc(p.id)}">${ring(42,potPct(p),p.emoji,p.color,4,17)}<span class="m"><span class="n">${esc(p.name)}</span><span class="d">${potSub(p)}</span></span><span class="v" data-v>${fmt(p.balance)}</span>${GO}</button>`;
-const holdIcon=h=>h&&h.kind==='sat'?'🛰️':'📈';
+const holdIcon=h=>({core:'📈',sat:'🛰️',stock:'🏢'})[kindOf(h)];
 function safetyEta(){
   const st=S.settings,gap=st.goal-S.safety;if(gap<=0)return 'Reached ✓';if(!(st.safetyMonthly>0))return '—';
   let n=Math.ceil(gap/st.safetyMonthly);const k=focusKey();let[y,m]=k.split('-').map(Number);if(S.months[k]&&S.months[k].done)n++;m+=n-1;y+=Math.floor((m-1)/12);m=(m-1)%12+1;return '≈ '+MSHORT[m-1]+' '+y;
@@ -713,8 +715,8 @@ function safetyCard(){
 }
 function invCard(){
   const yr=invYear(),I=S.invested[yr]||{core:0,sat:0},nx=nextSat(focusKey())[0],h=S.holdings.find(x=>x.id===nx),c=coreH();
-  return `<button class="card pad" data-act="invest" data-dest="inv" aria-label="Investments, open"><div class="stat"><div class="l">${chip('📈',null,58)}<div style="min-width:0"><div class="small mute">Invested</div><div class="big" data-v>${fmt(holdSum())}</div><div class="sub">+${nf.format(I.core+I.sat)} in ${yr}${h?' · next '+esc(short(h)):''}</div></div></div>
-  <div class="r"><div><span>Core${c?' · '+esc(short(c)):''}</span><b>${fmt(holdSum('core'))}</b></div><div><span>Satellites</span><b>${fmt(holdSum('sat'))}</b></div></div></div></button>`;
+  return `<button class="card pad" data-act="invest" data-dest="inv" aria-label="Investments, open"><div class="stat"><div class="l">${chip('📈',null,58)}<div style="min-width:0"><div class="small mute">Invested</div><div class="big" data-v>${fmt(holdSum())}</div><div class="sub">+${nf.format(I.core+I.sat+(I.stock||0))} in ${yr}${h?' · next '+esc(short(h)):''}</div></div></div>
+  <div class="r"><div><span>Core${c?' · '+esc(short(c)):''}</span><b>${fmt(holdSum('core'))}</b></div><div><span>${S.holdings.some(h=>h.kind==='stock')?'Satellites & stocks':'Satellites'}</span><b>${fmt(holdSum('sat')+holdSum('stock'))}</b></div></div></div></button>`;
 }
 // activity
 function bucketOf(key){if(key==='safety')return {name:'Safety net',e:'🛟',c:'sage'};if(key.startsWith('pot:')){const p=S.pots.find(x=>x.id===key.slice(4));return p?{name:p.name,e:p.emoji,c:p.color}:{name:'Pot',e:'🎁'}}const h=S.holdings.find(x=>'hold:'+x.id===key);return {name:h?short(h):'Investment',e:holdIcon(h)}}
@@ -741,7 +743,7 @@ function actCard(list,empty,inDetail){return `<div class="card">${list.length?li
 function moveItems(T){
   const it=[];if(T.safety)it.push(['safety','🛟','Safety net','Trade Republic',T.safety,'sage']);
   for(const p of S.pots)if(T.pots[p.id])it.push(['pot:'+p.id,p.emoji,p.name,'Pot',T.pots[p.id],p.color]);
-  if(T.by){for(const id in T.by){if(!T.by[id])continue;const h=S.holdings.find(x=>x.id===id);it.push(['hold:'+id,holdIcon(h),h?h.name:id,h&&h.kind==='sat'?'Satellite':'Core',T.by[id]])}}
+  if(T.by){for(const id in T.by){if(!T.by[id])continue;const h=S.holdings.find(x=>x.id===id);it.push(['hold:'+id,holdIcon(h),h?h.name:id,kindLabel(h),T.by[id]])}}
   else{const c=coreH();if(T.core)it.push(['core','📈',c?c.name:'Core','Core',T.core]);for(const id in (T.satBy||{})){const h=S.holdings.find(x=>x.id===id);if(T.satBy[id])it.push(['sat:'+id,'🛰️',h?h.name:id,'Satellite',T.satBy[id]])}}
   if(T.spend>0.5)it.push(['spend','💳','Stays on your card','',T.spend]);return it;
 }
@@ -750,7 +752,7 @@ function moveList(k,T,ro){
   if(!it.length)return '<p class="mute small">Nothing to move this month.</p>';
   return `<ul class="list todo">${it.map(([id,e,n,sub,a,c])=>`<li>${ro===undefined&&id!=='spend'?`<input type="checkbox" data-act="tick" data-k="${k}" data-id="${esc(id)}" ${ticks[id]?'checked':''} aria-label="Done: ${esc(n)}">`:''}${chip(e,c,34)}<span style="flex:1;min-width:0">${esc(n)}${sub?`<br><span class="small mute">${esc(sub)}</span>`:''}</span><b class="num">${fmt(a)}</b></li>`).join('')}</ul>`;
 }
-function monthParts(T){const parts=[];if(T.safety)parts.push([T.safety,hue('sage')]);for(const p of S.pots)if(T.pots[p.id])parts.push([T.pots[p.id],hue(p.color)]);if(T.core)parts.push([T.core,GREY()[0]]);if(T.sat)parts.push([T.sat,GREY()[1]]);return parts}
+function monthParts(T){const parts=[];if(T.safety)parts.push([T.safety,hue('sage')]);for(const p of S.pots)if(T.pots[p.id])parts.push([T.pots[p.id],hue(p.color)]);if(T.core)parts.push([T.core,GREY()[0]]);if(T.sat)parts.push([T.sat,GREY()[1]]);if(T.stock)parts.push([T.stock,GREY()[2]]);return parts}
 const barHtml=(parts,cls='')=>`<div class="bar ${cls}">${parts.map(([v,c])=>`<i style="flex:${v};background:${c}"></i>`).join('')}</div>`;
 
 // ---------- scheme, shell, sliding indicators ----------
@@ -798,20 +800,20 @@ function homeHtml(pay){
 function monthsHtml(){
   const k=focusKey(),yr=k.slice(0,4),keys=[...new Set([...Object.keys(S.plan),...Object.keys(S.months),k])].sort();
   const done=keys.filter(x=>x.startsWith(yr)&&S.months[x]&&S.months[x].done);
-  const sum={safety:0,core:0,sat:0,pots:{}};for(const x of done){const T=S.months[x].applied;sum.safety+=T.safety;sum.core+=T.core;sum.sat+=T.sat;for(const id in T.pots)sum.pots[id]=(sum.pots[id]||0)+T.pots[id]}
-  const tot=sum.safety+sum.core+sum.sat+Object.values(sum.pots).reduce((a,b)=>a+b,0);
-  const leg=[['Safety',hue('sage')],...S.pots.map(p=>[p.name.split(' ')[0],hue(p.color)]),['Core',GREY()[0]],['Satellites',GREY()[1]]].map(([l,c])=>`<span><i style="background:${c}"></i>${esc(l)}</span>`).join('');
+  const sum={safety:0,core:0,sat:0,stock:0,pots:{}};for(const x of done){const T=S.months[x].applied;sum.safety+=T.safety;sum.core+=T.core;sum.sat+=T.sat;sum.stock+=T.stock||0;for(const id in T.pots)sum.pots[id]=(sum.pots[id]||0)+T.pots[id]}
+  const tot=sum.safety+sum.core+sum.sat+sum.stock+Object.values(sum.pots).reduce((a,b)=>a+b,0);
+  const leg=[['Safety',hue('sage')],...S.pots.map(p=>[p.name.split(' ')[0],hue(p.color)]),['Core',GREY()[0]],['Satellites',GREY()[1]],...(S.holdings.some(h=>h.kind==='stock')?[['Stocks',GREY()[2]]]:[])].map(([l,c])=>`<span><i style="background:${c}"></i>${esc(l)}</span>`).join('');
   const row=x=>{const m=S.months[x],isDone=m&&m.done;const st=isDone?'<span class="plus">✓ Planned</span>':x===k?'<b>Payday soon</b>':x<k?'<span class="mute">Not planned</span>':'<span class="mute">Upcoming</span>';
     const sub=isDone?`${fmt(m.income??m.salary)} in · ${fmt(moveItems(m.applied).filter(i=>i[0]!=='spend').reduce((a,i)=>a+i[4],0))} given a job`:S.plan[x]?`≈ ${fmt(S.plan[x])} salary`:'Salary not set';
     return `<button class="mrow" data-act="month" data-k="${x}"><div class="h"><b>${label(x)}</b><span class="small">${st}</span></div><div class="small mute">${sub}</div>${isDone?barHtml(monthParts(m.applied),'thin'):''}</button>`};
   const past=keys.filter(x=>x<=k).reverse(),fut=keys.filter(x=>x>k);
   return `<div class="ph"><div><div class="s">${yr}</div><h1 class="t">Months</h1></div></div>
-  <div class="card pad"><div class="small mute">Given a job in ${yr}</div><div class="big" style="font-size:30px;margin-bottom:10px">${fmt(tot)}</div>${tot?barHtml([[sum.safety,hue('sage')],...S.pots.map(p=>[sum.pots[p.id]||0,hue(p.color)]),[sum.core,GREY()[0]],[sum.sat,GREY()[1]]].filter(x=>x[0]>0)):'<div class="bar"></div>'}<div class="legend">${leg}</div></div>
+  <div class="card pad"><div class="small mute">Given a job in ${yr}</div><div class="big" style="font-size:30px;margin-bottom:10px">${fmt(tot)}</div>${tot?barHtml([[sum.safety,hue('sage')],...S.pots.map(p=>[sum.pots[p.id]||0,hue(p.color)]),[sum.core,GREY()[0]],[sum.sat,GREY()[1]],[sum.stock,GREY()[2]]].filter(x=>x[0]>0)):'<div class="bar"></div>'}<div class="legend">${leg}</div></div>
   <div class="lab"><span>This month and before</span></div><div class="card">${past.map(row).join('')}</div>
   ${fut.length?`<div class="lab"><span>Coming up</span></div><div class="card">${fut.map(row).join('')}</div>`:''}`;
 }
 const SETSECS=[['plan','🧭','Your plan',()=>`Safety ${nf.format(S.settings.safetyMonthly)} · core ${nf.format(S.settings.core)} · satellites ${nf.format(S.settings.sat)}`],
-  ['inv','📈','Investments',()=>`${S.holdings.filter(h=>h.on).length} active · ${S.holdings.filter(h=>h.kind==='sat'&&h.on).length} satellites`],
+  ['inv','📈','Investments',()=>`${S.holdings.filter(h=>h.on).length} active · ${S.holdings.filter(h=>h.kind==='sat'&&h.on).length} satellites${S.holdings.some(h=>h.kind==='stock')?' · '+S.holdings.filter(h=>h.kind==='stock').length+' stocks':''}`],
   ['pots','🎁','Pots',()=>`${S.pots.length} pots`],
   ['fixed','🏠','Fixed costs',()=>`${fmt(fixedFor(focusKey()))} a month now`],
   ['salary','💼','Planned salary',()=>{const v=Object.values(S.plan);return v.length?`${nf.format(Math.max(...v))} → ${nf.format(v[v.length-1])}`:'Not set'}],
@@ -829,7 +831,7 @@ function drawSettings(){
   const st=S.settings,k=SETSEC,[,,title]=SETSECS.find(x=>x[0]===k),saveBtn=`<button class="edit" data-act="saveSettings">Save</button>`;
   let body='',foot=true;
   if(k==='plan')body=`<div class="card">${sf('s-goal','Safety net goal',st.goal)}${sf('s-saf','Safety net every payday',st.safetyMonthly)}<label class="frow"><span>Keep saving after the goal</span><input type="checkbox" class="sw" id="s-keep" ${st.keepSaving?'checked':''}></label>${sf('s-core','Core every payday',st.core)}${sf('s-sat','Satellites every payday',st.sat)}${sf('s-card','Usual card bill',st.card)}${sf('s-buf','Keep on main card',st.buffer)}</div>`;
-  else if(k==='inv')body=`<div class="card" style="padding:6px 16px">${S.holdings.map(h=>`<div class="frow" style="flex-wrap:wrap"><input type="checkbox" class="sw" data-hx="on" data-id="${esc(h.id)}" ${h.on?'checked':''} aria-label="Active"><input class="field" style="flex:2 1 140px;text-align:left;max-width:none" data-hx="name" data-id="${esc(h.id)}" value="${esc(h.name)}" aria-label="Name"><select class="field" style="flex:1 1 90px;max-width:none" data-hx="kind" data-id="${esc(h.id)}" aria-label="Type"><option value="core" ${h.kind==='core'?'selected':''}>Core</option><option value="sat" ${h.kind==='sat'?'selected':''}>Satellite</option></select><button class="link" data-act="hdel" data-id="${esc(h.id)}">Remove</button></div>`).join('')}</div><button class="ghost" data-act="hadd" style="align-self:flex-start">＋ Add satellite</button>`;
+  else if(k==='inv')body=`<div class="card" style="padding:6px 16px">${S.holdings.map(h=>`<div class="frow" style="flex-wrap:wrap"><input type="checkbox" class="sw" data-hx="on" data-id="${esc(h.id)}" ${h.on?'checked':''} aria-label="Active"><input class="field" style="flex:2 1 140px;text-align:left;max-width:none" data-hx="name" data-id="${esc(h.id)}" value="${esc(h.name)}" aria-label="Name"><select class="field" style="flex:1 1 90px;max-width:none" data-hx="kind" data-id="${esc(h.id)}" aria-label="Type">${kindOpts(h.kind)}</select><button class="link" data-act="hdel" data-id="${esc(h.id)}">Remove</button></div>`).join('')}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" data-act="hadd">＋ Add satellite</button><button class="ghost" data-act="hadd" data-k="stock">＋ Add stock</button></div>`;
   else if(k==='pots'){foot=false;body=`<div class="card">${S.pots.map(p=>`<button class="row" data-act="potedit" data-id="${esc(p.id)}">${chip(p.emoji,p.color)}<span class="m"><span class="n">${esc(p.name)}</span><span class="d">${potSub(p)} · ${p.until?'until '+MONTHS[p.until-1]:'every month'}</span></span>${GO}</button>`).join('')}</div><button class="ghost" data-act="newpot" style="align-self:flex-start">＋ New pot</button>`}
   else if(k==='fixed')body=`<p class="small mute" style="margin:4px 4px 10px">${fmt(fixedFor(focusKey()))} a month now</p><div class="card" style="padding:6px 16px">${S.fixed.map(x=>`<div class="frow" style="flex-wrap:wrap"><input type="checkbox" class="sw" data-fx="on" data-id="${esc(x.id)}" ${x.on?'checked':''} aria-label="Active"><input class="field" style="flex:2 1 130px;text-align:left;max-width:none" data-fx="name" data-id="${esc(x.id)}" value="${esc(x.name)}" aria-label="Name"><span class="fin" style="flex:1 1 90px"><input class="field" style="width:100%" inputmode="decimal" data-fx="cost" data-id="${esc(x.id)}" value="${esc(nf.format(num(x.cost)))}" aria-label="Cost"><em>zł</em></span><input class="field" style="flex:1 1 100px;max-width:none" placeholder="from 2027-02" data-fx="from" data-id="${esc(x.id)}" value="${esc(x.from||'')}" aria-label="Starts (year-month)"><button class="link" data-act="fxdel" data-id="${esc(x.id)}">Remove</button></div>`).join('')}</div><button class="ghost" data-act="fxadd" style="align-self:flex-start">＋ Add cost</button>`;
   else if(k==='salary')body=`<div class="card">${Object.keys(S.plan).sort().map(m=>sf('pl-'+m,label(m),S.plan[m],`data-pl="${m}"`)).join('')||'<p class="small mute" style="margin:14px 0">No months yet.</p>'}</div><button class="ghost" data-act="addMonth" style="align-self:flex-start">＋ Add month</button>`;
@@ -953,22 +955,22 @@ function drawInvest(){
     return amountView({back:'hview',title:esc(short(h)),sub:add?'Add money':'Take out',glow:null,icon:chip(holdIcon(h),null,64),modes:[['add','＋ Add'],['out','− Take out']],mode:IV.mode,modeAct:'imode',amt:IV.amt,note:IV.note,hint:holdHint(h),
       list:add?[[100,''],[500,''],[1000,'']]:[[100,''],[500,''],[num(h.balance),'All']],cta:a=>(add?'Add ':'Take out ')+(num(a)>0?fmt(a):''),ctaId:'ido'})}
   if(IV.view==='edit'&&h){const D=IV.draft;
-    return setPanel(`${tbar('hview','Edit '+esc(short(h)),h.kind==='core'?'Core':'Satellite',`<button class="edit" data-act="hsave">Save</button>`)}
+    return setPanel(`${tbar('hview','Edit '+esc(short(h)),kindLabel(h),`<button class="edit" data-act="hsave">Save</button>`)}
     <div class="hero">${chip(holdIcon(h),null,84)}</div>
-    <div class="card"><label class="frow" for="he-name"><span>Name</span><input class="field" id="he-name" data-he="name" value="${esc(D.name)}"></label><label class="frow" for="he-kind"><span>Type</span><select class="field" id="he-kind" data-he="kind"><option value="core" ${D.kind==='core'?'selected':''}>Core</option><option value="sat" ${D.kind==='sat'?'selected':''}>Satellite</option></select></label><label class="frow"><span style="color:var(--ink)">Active<br><small class="mute">Shows up on payday</small></span><input type="checkbox" class="sw" data-act="hon" ${D.on?'checked':''}></label></div>
+    <div class="card"><label class="frow" for="he-name"><span>Name</span><input class="field" id="he-name" data-he="name" value="${esc(D.name)}"></label><label class="frow" for="he-kind"><span>Type</span><select class="field" id="he-kind" data-he="kind">${kindOpts(D.kind)}</select></label><label class="frow"><span style="color:var(--ink)">Active<br><small class="mute">Shows up on payday</small></span><input type="checkbox" class="sw" data-act="hon" ${D.on?'checked':''}></label></div>
     <div class="lab"><span>Total invested</span></div><div class="card"><label class="frow" for="he-bal"><span>Balance</span><span class="fin"><input class="field" id="he-bal" data-he="balance" inputmode="decimal" value="${esc(nf.format(D.balance))}"><em>zł</em></span></label><div class="frow" style="justify-content:center">${noteBtn(D.note)}</div></div>
     <div class="foot"><button class="btn" data-act="hsave">Save</button></div>`)}
   if(IV.view==='hold'&&h){const tx=S.invTx.filter(t=>t.hid===h.id),first=tx.length?tx.reduce((a,t)=>(!a||t.d<a)?t.d:a,''):'';
-    return setPanel(`${tbar('ilist',esc(h.name),h.kind==='core'?'Core':'Satellite',editBtn('hedit'))}
+    return setPanel(`${tbar('ilist',esc(h.name),kindLabel(h),editBtn('hedit'))}
     <div class="hero">${chip(holdIcon(h),null,112)}<div class="amt">${fmt(h.balance)}</div><div class="meta"><span>${first?'Since <b>'+dMonth(first)+'</b>':'No history yet'}</span><span>This year <b>+${nf.format((I.by||{})[h.id]||0)}</b></span></div>${h.id===nx?'<span class="tag" style="margin-top:4px">Next satellite</span>':''}</div>
     <div class="two"><button class="btn" data-act="iamount" data-m="add">＋ Add</button><button class="btn sec" data-act="iamount" data-m="out">− Take out</button></div>
     <div class="lab"><span>Activity</span></div>${actCard(tx.map(t=>({...t,key:'hold:'+h.id})).slice(0,40),'Money you put in shows up here.',true)}`)}
-  const hrow=x=>`<button class="row" data-act="ihold" data-id="${esc(x.id)}">${chip(holdIcon(x))}<span class="m"><span class="n">${esc(x.name)}</span><span class="d">${x.kind==='core'?'Core':'Satellite'}${x.id===nx?' · next up':''}${x.on?'':' · paused'}</span></span><span class="v">${fmt(x.balance)}</span>${GO}</button>`;
-  const cores=S.holdings.filter(x=>x.kind==='core'),satl=S.holdings.filter(x=>x.kind==='sat');
-  setPanel(`${tbar(null,'Invested','Core + satellites')}
-  <div class="hero">${chip('📈',null,96)}<div class="amt">${fmt(holdSum())}</div><div class="meta"><span>Core <b>${nf.format(holdSum('core'))}</b></span><span>Satellites <b>${nf.format(holdSum('sat'))}</b></span></div><div class="small mute">+${fmt(I.core+I.sat)} invested in ${yr}</div></div>
+  const hrow=x=>`<button class="row" data-act="ihold" data-id="${esc(x.id)}">${chip(holdIcon(x))}<span class="m"><span class="n">${esc(x.name)}</span><span class="d">${kindLabel(x)}${x.id===nx?' · next up':''}${x.on?'':' · paused'}</span></span><span class="v">${fmt(x.balance)}</span>${GO}</button>`;
+  const cores=S.holdings.filter(x=>kindOf(x)==='core'),satl=S.holdings.filter(x=>x.kind==='sat'),stocks=S.holdings.filter(x=>x.kind==='stock');
+  setPanel(`${tbar(null,'Invested',stocks.length?'Core, satellites & stocks':'Core + satellites')}
+  <div class="hero">${chip('📈',null,96)}<div class="amt">${fmt(holdSum())}</div><div class="meta"><span>Core <b>${nf.format(holdSum('core'))}</b></span><span>Satellites <b>${nf.format(holdSum('sat'))}</b></span>${holdSum('stock')||S.holdings.some(h=>h.kind==='stock')?`<span>Stocks <b>${nf.format(holdSum('stock'))}</b></span>`:''}</div><div class="small mute">+${fmt(I.core+I.sat+(I.stock||0))} invested in ${yr}</div></div>
   <div class="lab"><span>Core</span></div><div class="card">${cores.map(hrow).join('')||'<p class="small mute" style="margin:14px 0">No core holding yet.</p>'}</div>
-  <div class="lab"><span>Satellites</span></div><div class="card">${satl.map(hrow).join('')||'<p class="small mute" style="margin:14px 0">No satellites yet.</p>'}</div>`);
+  <div class="lab"><span>Satellites</span></div><div class="card">${satl.map(hrow).join('')||'<p class="small mute" style="margin:14px 0">No satellites yet.</p>'}</div>${stocks.length?`<div class="lab"><span>Individual stocks</span></div><div class="card">${stocks.map(hrow).join('')}</div>`:''}`);
 }
 function holdHint(h){const a=num(IV.amt);if(!(a>0))return fmt(h.balance)+' invested';return `${nf.format(num(h.balance))} → ${nf.format(num(h.balance)+(IV.mode==='add'?a:-a))}`}
 // ---------- add activity ----------
@@ -1142,7 +1144,7 @@ document.addEventListener('click',async e=>{
   else if(a==='appear'){S.settings.appearance=b.dataset.v;applyScheme();save();render();reSettings()}
   else if(a==='fxadd'){readSettingsAll();S.fixed.push({id:uid(),name:'New cost',cost:0,on:true});reSettings()}
   else if(a==='fxdel'){readSettingsAll();S.fixed=S.fixed.filter(x=>x.id!==b.dataset.id);reSettings()}
-  else if(a==='hadd'){readSettingsAll();S.holdings.push({id:uid(),name:'New satellite',kind:'sat',on:true,balance:0});reSettings()}
+  else if(a==='hadd'){readSettingsAll();S.holdings.push({id:uid(),name:b.dataset.k==='stock'?'New stock':'New satellite',kind:b.dataset.k==='stock'?'stock':'sat',on:true,balance:0});reSettings()}
   else if(a==='hdel'){readSettingsAll();S.holdings=S.holdings.filter(x=>x.id!==b.dataset.id);reSettings()}
   else if(a==='addMonth'){readSettingsAll();const ks=Object.keys(S.plan).sort();let nk;if(ks.length){const[y,m]=ks[ks.length-1].split('-').map(Number);nk=m===12?mk(y+1,1):mk(y,m+1)}else nk=focusKey();S.plan[nk]=ks.length?S.plan[ks[ks.length-1]]:0;reSettings()}
   else if(a==='saveSettings'){const before=stash();readSettingsAll();save();render();if(editing==='set')drawSettings();okToast('Settings saved',before)}
