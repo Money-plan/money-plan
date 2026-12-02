@@ -30,7 +30,9 @@
   --hover:rgba(255,255,255,.05);--press:rgba(255,255,255,.10);--btn2h:rgba(255,255,255,.14);--borderh:rgba(255,255,255,.18);--scrim:rgba(0,0,0,.5);color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-html{overflow-x:hidden}
+html{overflow-x:hidden;background:var(--bg);min-height:100%}
+:root{--tabb:max(8px,calc(env(safe-area-inset-bottom) - 14px))}
+.bgglow{inset:-2px}
 .bgglow{contain:paint}
 body{background:var(--bg);color:var(--ink);font:15px/1.45 Figtree,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit}
@@ -84,15 +86,15 @@ button.row::before,.mrow::before{content:"";position:absolute;inset:2px -10px;bo
 .link{background:none;border:0;color:var(--mute);cursor:pointer;padding:8px;min-height:40px;font-weight:500}
 input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 /* tabs with sliding pill */
-.tabbar{position:fixed;left:16px;right:16px;bottom:max(10px,env(safe-area-inset-bottom));z-index:6;max-width:568px;margin:0 auto;background:var(--nav);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--border);border-radius:999px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:5px;box-shadow:var(--floatsh)}
+.tabbar{position:fixed;left:16px;right:16px;bottom:var(--tabb);z-index:6;max-width:568px;margin:0 auto;background:var(--nav);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--border);border-radius:999px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:5px;box-shadow:var(--floatsh)}
 .topnav,.seg>div{position:relative}
 .ind{position:absolute;top:4px;bottom:4px;left:0;border-radius:999px;background:var(--navon);pointer-events:none;z-index:0}
 .ind.mv{transition:transform .38s cubic-bezier(.3,1.3,.5,1),width .38s cubic-bezier(.3,1.3,.5,1)}
 .tabbar button,.topnav button{position:relative;z-index:1;border:0;background:none;border-radius:999px;padding:11px 0;font-size:13px;font-weight:500;color:var(--mute);cursor:pointer;transition:color .2s}
 .tabbar button.on,.topnav button.on{color:var(--ink);font-weight:600}
 .tabbar .ind{top:5px;bottom:5px}
-.fadebot{position:fixed;left:0;right:0;bottom:0;height:130px;z-index:4;pointer-events:none;background:linear-gradient(to bottom,transparent,var(--bg) 70%)}
-.payfloat{position:fixed;left:16px;right:16px;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 66px);z-index:5;max-width:568px;margin:0 auto;background:var(--float);border:1px solid var(--border);backdrop-filter:blur(24px) saturate(140%);-webkit-backdrop-filter:blur(24px) saturate(140%);border-radius:24px;padding:14px;box-shadow:var(--floatsh);animation:rise .5s cubic-bezier(.2,.9,.2,1)}
+.fadebot{position:fixed;left:0;right:0;bottom:0;height:150px;z-index:4;pointer-events:none;background:linear-gradient(to bottom,transparent,color-mix(in srgb,var(--bg) 55%,transparent) 55%,color-mix(in srgb,var(--bg) 80%,transparent));-webkit-mask-image:linear-gradient(to bottom,transparent,#000 40%);mask-image:linear-gradient(to bottom,transparent,#000 40%);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.payfloat{position:fixed;left:16px;right:16px;bottom:calc(var(--tabb) + 66px);z-index:5;max-width:568px;margin:0 auto;background:var(--float);border:1px solid var(--border);backdrop-filter:blur(24px) saturate(140%);-webkit-backdrop-filter:blur(24px) saturate(140%);border-radius:24px;padding:14px;box-shadow:var(--floatsh);animation:rise .5s cubic-bezier(.2,.9,.2,1)}
 @keyframes rise{from{opacity:0;transform:translateY(20px)}}
 .payhead{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
 .payhead .e{width:40px;height:40px;border-radius:50%;background:var(--btn2);display:grid;place-items:center;font-size:20px;flex:none}
@@ -339,7 +341,7 @@ details.ovm .ov{margin-top:8px}
 <script>
 {
 const KEY='money-plan-v1';
-const APP_VERSION='2 Dec 2026 · 11:20b';
+const APP_VERSION='2 Dec 2026 · 11:25';
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const MSHORT=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const nf={format:n=>{const r=Math.round(typeof n==='number'?n:num(n)),t=String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g,' ');return (r<0?'−':'')+t}};
