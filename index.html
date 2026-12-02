@@ -842,7 +842,7 @@ function drawSettings(){
   else if(k==='app'){foot=false;body=`<div class="card pad"><div class="small mute" style="margin-bottom:8px">Appearance</div><div class="seg" style="justify-content:flex-start;margin:0"><div role="radiogroup" aria-label="Appearance" data-ind="appear" style="grid-template-columns:1fr 1fr 1fr;width:100%;max-width:300px">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button role="radio" aria-checked="${st.appearance===v}" class="${st.appearance===v?'on':''}" data-act="appear" data-v="${v}">${l}</button>`).join('')}</div></div>
     <div class="small" style="margin-top:14px" id="sync"></div></div>
     <div class="lab"><span>Back up or move your data</span></div><div class="card pad"><button class="ghost" data-act="copy">Copy my data</button><label for="imp" style="margin-top:12px">Paste data to import</label><textarea id="imp" placeholder='{"v":3,…}'></textarea><button class="ghost" style="margin-top:8px" data-act="import">Import</button></div>`}
-  setPanel(`${tbar('close',title,'Settings',foot?saveBtn:'')}${body}${foot?'<div class="foot"><button class="btn" data-act="saveSettings">Save</button></div>':''}`);setSync(syncText,syncOk);
+  setPanel(`${tbar('close',title,'Settings')}${body}${foot?'<div class="foot"><button class="btn" data-act="saveSettings">Save</button></div>':''}`);setSync(syncText,syncOk);
 }
 function readSettingsLists(){
   for(const i of document.querySelectorAll('[data-fx]')){const f=S.fixed.find(x=>x.id===i.dataset.id);if(!f)continue;const k=i.dataset.fx;f[k]=k==='on'?i.checked:k==='cost'?num(i.value):k==='from'?i.value.trim():i.value}
@@ -913,7 +913,7 @@ function potHint(p){const add=PT.mode==='add',a=num(PT.amt);if(!(a>0))return `${
 function drawPotEdit(p){
   const isNew=!p,D=PT.draft||(PT.draft=isNew?{emoji:'🎟️',name:'',color:'amber',monthly:100,hasGoal:false,target:1000,until:0}:{emoji:p.emoji,name:p.name,color:p.color,monthly:p.monthly,hasGoal:hasGoal(p),target:p.target||1000,until:p.until||0});
   const icons=ICONS.includes(D.emoji)?ICONS:[D.emoji,...ICONS.slice(0,-1)];
-  setPanel(`${tbar(PT.from==='set'?'setback':isNew?null:'potview',isNew?'New pot':'Edit pot',PT.from==='set'?'Pots':'',`<button class="edit" data-act="psave">${isNew?'Create':'Save'}</button>`)}
+  setPanel(`${tbar(PT.from==='set'?'setback':isNew?null:'potview',isNew?'New pot':'Edit pot',PT.from==='set'?'Pots':'')}
   <div class="idhead"><span class="bigicon" style="background:${tint(D.color)}" aria-hidden="true">${esc(D.emoji)}</span><label for="pe-name" style="position:absolute;left:-9999px">Pot name</label><input id="pe-name" data-pe="name" value="${esc(D.name)}" placeholder="Name your pot" autocomplete="off"></div>
   <div class="card"><div class="icons" role="radiogroup" aria-label="Icon">${icons.map(e=>`<button role="radio" aria-pressed="${D.emoji===e}" aria-checked="${D.emoji===e}" data-act="picon" data-v="${esc(e)}" aria-label="${esc(e)}">${esc(e)}</button>`).join('')}</div></div>
   <div class="card"><div class="swatches" role="radiogroup" aria-label="Pot colour">${Object.keys(HUES).map(c=>`<button style="background:${hue(c)}" aria-pressed="${D.color===c}" aria-label="${c}" data-act="pcolor" data-v="${c}">${D.color===c?'✓':''}</button>`).join('')}</div></div>
@@ -936,7 +936,7 @@ function drawSafety(){
     return amountView({back:'sview',title:'Safety net',sub:add?'Add money':'Take out',glow:'sage',icon:ring(64,S.safety/st.goal,'🛟','sage',5,26),modes:[['add','＋ Add'],['out','− Take out']],mode:SF.mode,modeAct:'smode',amt:SF.amt,note:SF.note,hint:safHint(),
       list:add?[[interest,'Interest'],[500,''],[1000,''],[gap,'To goal']]:[[200,''],[500,''],[1000,'']],cta:a=>(add?'Add ':'Take out ')+(num(a)>0?fmt(a):''),ctaId:'sdo'})}
   if(SF.view==='edit'){const D=SF.draft;
-    return setPanel(`${tbar('sview','Edit safety net','Trade Republic',`<button class="edit" data-act="ssave">Save</button>`)}
+    return setPanel(`${tbar('sview','Edit safety net','Trade Republic')}
     <div class="hero">${ring(96,S.safety/st.goal,'🛟','sage',6,38)}</div>
     <div class="lab"><span>Balance today</span></div><div class="card"><label class="frow" for="se-bal"><span>Balance in the app</span><span class="fin"><input class="field" id="se-bal" data-se="balance" inputmode="decimal" value="${esc(nf.format(D.balance))}"><em>zł</em></span></label><div class="frow" style="justify-content:center">${noteBtn(D.note)}</div></div>
     <div class="lab"><span>Plan</span></div><div class="card"><label class="frow" for="se-goal"><span>Goal</span><span class="fin"><input class="field" id="se-goal" data-se="goal" inputmode="decimal" value="${esc(nf.format(D.goal))}"><em>zł</em></span></label><label class="frow" for="se-mo"><span>Every payday</span><span class="fin"><input class="field" id="se-mo" data-se="monthly" inputmode="decimal" value="${esc(nf.format(D.monthly))}"><em>zł</em></span></label><label class="frow"><span style="color:var(--ink)">Keep saving after the goal</span><input type="checkbox" class="sw" data-act="skeep" ${D.keep?'checked':''}></label></div>
@@ -958,7 +958,7 @@ function drawInvest(){
     return amountView({back:'hview',title:esc(short(h)),sub:add?'Add money':'Take out',glow:null,icon:chip(holdIcon(h),null,64),modes:[['add','＋ Add'],['out','− Take out']],mode:IV.mode,modeAct:'imode',amt:IV.amt,note:IV.note,hint:holdHint(h),
       list:add?[[100,''],[500,''],[1000,'']]:[[100,''],[500,''],[num(h.balance),'All']],cta:a=>(add?'Add ':'Take out ')+(num(a)>0?fmt(a):''),ctaId:'ido'})}
   if(IV.view==='edit'&&(h||!IV.hid)){const D=IV.draft,isNew=!h,ph={kind:D.kind};
-    return setPanel(`${tbar(isNew?'ilist':'hview',isNew?'New investment':'Edit '+esc(short(h)),isNew?'Invested':kindLabel(h),`<button class="edit" data-act="hsave">${isNew?'Add':'Save'}</button>`)}
+    return setPanel(`${tbar(isNew?'ilist':'hview',isNew?'New investment':'Edit '+esc(short(h)),isNew?'Invested':kindLabel(h))}
     <div class="hero">${chip(holdIcon(ph),null,84)}</div>
     <div class="card"><label class="frow" for="he-name"><span>Name</span><input class="field" id="he-name" data-he="name" value="${esc(D.name)}" placeholder="e.g. GOOGL · Alphabet"></label><label class="frow" for="he-kind"><span>Type</span><select class="field" id="he-kind" data-he="kind">${kindOpts(D.kind)}</select></label><label class="frow"><span style="color:var(--ink)">Active<br><small class="mute">Shows up on payday</small></span><input type="checkbox" class="sw" data-act="hon" ${D.on?'checked':''}></label>
     ${D.kind==='sat'?`<label class="frow"><span style="color:var(--ink)">Paid last<br><small class="mute">${D.last?'Next payday moves on to the one after this':'Tick if this got your most recent satellite money'}</small></span><input type="checkbox" class="ck" data-act="hlast" ${D.last?'checked':''} aria-label="Paid last"></label>`:''}</div>
