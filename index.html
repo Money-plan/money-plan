@@ -203,6 +203,8 @@ label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 .mrow{display:block;width:100%;text-align:left;background:none;border:0;padding:13px 0;cursor:pointer;position:relative}
 .mrow+.mrow{border-top:1px solid var(--line)}
 .mrow .h{display:flex;justify-content:space-between;font-size:15px}.mrow .h b{font-weight:500}
+.fxrow{gap:12px}.fxrow.off .fxmain{opacity:.45}
+.fxmain{flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:none;border:0;padding:4px 0;cursor:pointer;text-align:left}.fxmain .n{flex:1;min-width:0;font-weight:500;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fxmain .v{font-weight:600;white-space:nowrap}
 .more{width:32px;height:32px;border-radius:50%;border:0;background:none;display:grid;place-items:center;cursor:pointer;flex:none;margin-right:-6px;color:var(--mute);transition:background .15s}
 .more svg{width:18px;height:18px;fill:currentColor}
 textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px}
@@ -341,7 +343,7 @@ details.ovm .ov{margin-top:8px}
 <script>
 {
 const KEY='money-plan-v1';
-const APP_VERSION='2 Dec 2026 · 11:25';
+const APP_VERSION='2 Dec 2026 · 11:35';
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const MSHORT=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const nf={format:n=>{const r=Math.round(typeof n==='number'?n:num(n)),t=String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g,' ');return (r<0?'−':'')+t}};
@@ -838,7 +840,10 @@ function drawSettings(){
   if(k==='plan')body=`<div class="card">${sf('s-goal','Safety net goal',st.goal)}${sf('s-saf','Safety net every payday',st.safetyMonthly)}<label class="frow"><span>Keep saving after the goal</span><input type="checkbox" class="sw" id="s-keep" ${st.keepSaving?'checked':''}></label>${sf('s-core','Core every payday',st.core)}${sf('s-sat','Satellites every payday',st.sat)}${sf('s-card','Usual card bill',st.card)}${sf('s-buf','Keep on main card',st.buffer)}</div>`;
   else if(k==='inv')body=`<div class="card" style="padding:6px 16px">${S.holdings.map(h=>`<div class="frow" style="flex-wrap:wrap"><input type="checkbox" class="sw" data-hx="on" data-id="${esc(h.id)}" ${h.on?'checked':''} aria-label="Active"><input class="field" style="flex:2 1 140px;text-align:left;max-width:none" data-hx="name" data-id="${esc(h.id)}" value="${esc(h.name)}" aria-label="Name"><select class="field" style="flex:1 1 90px;max-width:none" data-hx="kind" data-id="${esc(h.id)}" aria-label="Type">${kindOpts(h.kind)}</select><button class="link" data-act="hdel" data-id="${esc(h.id)}">Remove</button></div>`).join('')}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" data-act="hadd">＋ Add satellite</button><button class="ghost" data-act="hadd" data-k="stock">＋ Add stock</button></div>`;
   else if(k==='pots'){foot=false;body=`<div class="card">${S.pots.map(p=>`<button class="row" data-act="potedit" data-id="${esc(p.id)}">${chip(p.emoji,p.color)}<span class="m"><span class="n">${esc(p.name)}</span><span class="d">${potSub(p)} · ${p.until?'until '+MONTHS[p.until-1]:'every month'}</span></span>${GO}</button>`).join('')}</div><button class="ghost" data-act="newpot" style="align-self:flex-start">＋ New pot</button>`}
-  else if(k==='fixed')body=`<p class="small mute" style="margin:4px 4px 10px">${fmt(fixedFor(focusKey()))} a month now</p><div class="card" style="padding:6px 16px">${S.fixed.map(x=>`<div class="frow" style="flex-wrap:wrap"><input type="checkbox" class="sw" data-fx="on" data-id="${esc(x.id)}" ${x.on?'checked':''} aria-label="Active"><input class="field" style="flex:2 1 130px;text-align:left;max-width:none" data-fx="name" data-id="${esc(x.id)}" value="${esc(x.name)}" aria-label="Name"><span class="fin" style="flex:1 1 90px"><input class="field" style="width:100%" inputmode="decimal" data-fx="cost" data-id="${esc(x.id)}" value="${esc(nf.format(num(x.cost)))}" aria-label="Cost"><em>zł</em></span><input class="field" style="flex:1 1 100px;max-width:none" placeholder="from 2027-02" data-fx="from" data-id="${esc(x.id)}" value="${esc(x.from||'')}" aria-label="Starts (year-month)"><button class="link" data-act="fxdel" data-id="${esc(x.id)}">Remove</button></div>`).join('')}</div><button class="ghost" data-act="fxadd" style="align-self:flex-start">＋ Add cost</button>`;
+  else if(k==='fixed'){foot=false;const tot=fixedFor(focusKey());body=`<div class="card pad" style="display:flex;justify-content:space-between;align-items:baseline"><span class="small mute">Every month now</span><span class="big" style="font-size:24px">${fmt(tot)}</span></div>
+    <div class="card">${S.fixed.map(x=>`<div class="row fxrow${x.on?'':' off'}"><input type="checkbox" class="sw" data-act="fxtoggle" data-id="${esc(x.id)}" ${x.on?'checked':''} aria-label="${esc(x.name)} active"><button class="fxmain" data-act="fxedit" data-id="${esc(x.id)}"><span class="n">${esc(x.name)}</span><span class="v">${fmt(x.cost)}</span></button><button class="more" data-act="fxedit" data-id="${esc(x.id)}" aria-label="Edit ${esc(x.name)}">${DOTS}</button></div>`).join('')||'<p class="small mute" style="margin:14px 0">No fixed costs yet.</p>'}</div>
+    <p class="small mute" style="margin:2px 4px 12px">Switch a cost off to skip it without deleting it.</p>
+    <div class="foot"><button class="btn sec" data-act="fxedit">＋ Add fixed cost</button></div>`}
   else if(k==='salary')body=`<div class="card">${Object.keys(S.plan).sort().map(m=>sf('pl-'+m,label(m),S.plan[m],`data-pl="${m}"`)).join('')||'<p class="small mute" style="margin:14px 0">No months yet.</p>'}</div><button class="ghost" data-act="addMonth" style="align-self:flex-start">＋ Add month</button>`;
   else if(k==='bonus')body=`<p class="small mute" style="margin:4px 4px 10px">Optional. Leave empty for now: extra income is added to your salary on payday and sorted with it.</p><div class="card">${sf('s-wt','To travel',st.wfTravel,'','%')}${sf('s-ws','To safety net',st.wfSafety,'','%')}${sf('s-wc','Core share of investing',st.wfCore,'','%')}</div>`;
   else if(k==='app'){foot=false;body=`<div class="card pad"><div class="small mute" style="margin-bottom:8px">Appearance</div><div class="seg" style="justify-content:flex-start;margin:0"><div role="radiogroup" aria-label="Appearance" data-ind="appear" style="grid-template-columns:1fr 1fr 1fr;width:100%;max-width:300px">${[['auto','Auto'],['light','Light'],['dark','Dark']].map(([v,l])=>`<button role="radio" aria-checked="${st.appearance===v}" class="${st.appearance===v?'on':''}" data-act="appear" data-v="${v}">${l}</button>`).join('')}</div></div>
@@ -855,6 +860,16 @@ function readSettingsLists(){
 function readSettingsAll(){const st=S.settings,g=(id,f,pct)=>{const el=$(id);if(el)st[f]=pct&&el.value.trim()===''?'':num(el.value)};
   g('s-goal','goal');g('s-saf','safetyMonthly');g('s-core','core');g('s-sat','sat');g('s-card','card');g('s-buf','buffer');g('s-wt','wfTravel',1);g('s-ws','wfSafety',1);g('s-wc','wfCore',1);
   if($('s-keep'))st.keepSaving=$('s-keep').checked;readSettingsLists();for(const i of document.querySelectorAll('[data-pl]'))S.plan[i.dataset.pl]=num(i.value)}
+function openFixedCost(id){
+  const f=id&&S.fixed.find(x=>x.id===id),isNew=!f;
+  openMini(`<h3>${isNew?'New fixed cost':'Edit fixed cost'}</h3><label for="fc-name" style="margin-top:12px">Name</label><input class="field" id="fc-name" value="${esc(f?f.name:'')}" placeholder="e.g. Rent" autocomplete="off">
+    <label for="fc-cost" style="margin-top:12px">Amount every month</label><div class="fin field" style="justify-content:flex-start;padding:0 14px"><input id="fc-cost" inputmode="decimal" value="${esc(f?nf.format(num(f.cost)):'')}" placeholder="0" style="flex:1;border:0;background:transparent;font:inherit;font-size:16px;color:var(--ink);min-height:44px;outline:none"><em>zł</em></div>
+    <div class="btns" style="margin-top:16px">${isNew?'':'<button class="btn danger" data-act="mremove">Delete</button>'}<button class="btn" data-act="msave">${isNew?'Add':'Save'}</button></div>`,
+    {save:()=>{const name=$('fc-name').value.trim(),cost=num($('fc-cost').value);if(!name){errToast('Give it a name first');$('fc-name').focus();return false}
+      const before=stash();if(isNew)S.fixed.push({id:uid(),name,cost,on:true});else Object.assign(f,{name,cost});save();drawSettings();okToast(isNew?name+' added':name+' saved',before);return true},
+     remove:isNew?null:()=>{const before=stash();S.fixed=S.fixed.filter(x=>x.id!==id);save();drawSettings();okToast(f.name+' deleted',before)}});
+  if(isNew)setTimeout(()=>{const i=$('fc-name');if(i)i.focus()},80);
+}
 const reSettings=()=>{if(editing==='set')drawSettings();else render()};
 
 // ---------- full-screen sheets ----------
@@ -1157,8 +1172,8 @@ document.addEventListener('click',async e=>{
   else if(a==='setsec')openSettings(b.dataset.s);
   else if(a==='reload'){saveLocal();toast('Reloading…');setTimeout(()=>{if(window.claude)location.reload();else{const u=new URL(location.href);u.searchParams.set('v',Date.now());location.replace(u.toString())}},400)}
   else if(a==='appear'){S.settings.appearance=b.dataset.v;applyScheme();save();render();reSettings()}
-  else if(a==='fxadd'){readSettingsAll();S.fixed.push({id:uid(),name:'New cost',cost:0,on:true});reSettings()}
-  else if(a==='fxdel'){readSettingsAll();S.fixed=S.fixed.filter(x=>x.id!==b.dataset.id);reSettings()}
+  else if(a==='fxtoggle'){const f=S.fixed.find(x=>x.id===b.dataset.id);if(f){const before=stash();f.on=b.checked;save();drawSettings();toast(f.name+(f.on?' switched on':' switched off'),{type:'ok',undo:()=>restore(before)})}}
+  else if(a==='fxedit')openFixedCost(b.dataset.id);
   else if(a==='hadd'){readSettingsAll();S.holdings.push({id:uid(),name:b.dataset.k==='stock'?'New stock':'New satellite',kind:b.dataset.k==='stock'?'stock':'sat',on:true,balance:0});reSettings()}
   else if(a==='hdel'){readSettingsAll();S.holdings=S.holdings.filter(x=>x.id!==b.dataset.id);reSettings()}
   else if(a==='addMonth'){readSettingsAll();const ks=Object.keys(S.plan).sort();let nk;if(ks.length){const[y,m]=ks[ks.length-1].split('-').map(Number);nk=m===12?mk(y+1,1):mk(y,m+1)}else nk=focusKey();S.plan[nk]=ks.length?S.plan[ks[ks.length-1]]:0;reSettings()}
