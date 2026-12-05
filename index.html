@@ -178,6 +178,9 @@ label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 .frow>span:first-child{color:var(--mute);font-size:14px;flex:none}
 .frow input:not(.sw):not(.ck),.frow select{width:auto;max-width:60%;text-align:right;border:0;background:transparent;padding:6px 0;min-height:36px;font-weight:500;font-size:15px}
 .frow small{font-size:12px}
+.frow input.date{color:var(--ink);font-family:inherit;max-width:none}
+[data-scheme=dark] input[type=date]{color-scheme:dark}
+.rvm .frow{justify-content:center}
 .fin{display:flex;align-items:baseline;justify-content:flex-end;gap:5px;flex:0 1 auto}
 .frow .fin input{width:9ch;max-width:none;text-align:right}
 .fin em{font-style:normal;color:var(--mute);font-size:15px;font-weight:500}
@@ -347,7 +350,7 @@ details.ovm .ov{margin-top:8px}
 <script>
 {
 const KEY='money-plan-v1';
-const APP_VERSION='2 Dec 2026 · 11:55';
+const APP_VERSION='5 Dec 2026 · 23:40';
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const MSHORT=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const nf={format:n=>{const r=Math.round(typeof n==='number'?n:num(n)),t=String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g,' ');return (r<0?'−':'')+t}};
@@ -402,6 +405,7 @@ function migrate(x){
   for(const h of x.holdings)if(h.balance==null){let t=0;for(const y in x.invested)t+=num((x.invested[y].by||{})[h.id]);h.balance=+t.toFixed(2)}
   for(const t of x.invTx)if(t.kind&&!t.key)t.key='hold:'+(t.hid||'');
   for(const f of x.fixed||[])if(!f.cat)f.cat=fxGuess(f.name);x.settings.appearance=x.settings.appearance||'auto';if(!x.settings.wfReset){x.settings.wfTravel='';x.settings.wfSafety='';x.settings.wfCore='';x.settings.wfReset=true}if(x.settings.buffer==null)x.settings.buffer=500;
+  x.cc=x.cc||{limit:20000,weekly:600,cycle:null,history:[]};x.cc.history=x.cc.history||[];
   x.v=3;return x;
 }
 
@@ -464,7 +468,7 @@ function nextSat(k){const list=sats();if(!list.length)return [];
 function newDraft(k){
   const m=S.months[k];if(m&&m.draft)return migrateDraft(JSON.parse(JSON.stringify(m.draft)));
   const c=coreH();
-  return {salary:S.plan[k]||'',extras:[],card:S.settings.card,buffer:S.settings.buffer??500,fixedOverride:null,potSkip:{},safety:'',invOn:[...(c?[c.id]:[]),...nextSat(k)],inv:{}};
+  return {salary:S.plan[k]||'',extras:[],card:S.cc&&S.cc.cycle?ccOwed():S.settings.card,buffer:S.settings.buffer??500,fixedOverride:null,potSkip:{},safety:'',invOn:[...(c?[c.id]:[]),...nextSat(k)],inv:{}};
 }
 function migrateDraft(d){
   d.potSkip=d.potSkip||{};d.extras=(d.extras||[]).map(x=>({id:x.id||uid(),label:x.label||'Extra',amount:x.amount}));
@@ -499,12 +503,13 @@ function calc(k,d){
 }
 function apply(k,d){
   const r=calc(k,d),T=r.T,yr=k.slice(0,4),tag='plan:'+k,now=Date.now(),nt=mname(k)+' payday';
+  const ccPrev=S.cc&&S.cc.cycle?JSON.stringify(S.cc):null;if(ccPrev)ccRoll(num(d.card));
   S.safety=+(S.safety+T.safety).toFixed(2);if(T.safety)S.safetyTx.unshift({id:uid(),d:today(),t:now,a:T.safety,note:nt,src:tag});
   for(const p of S.pots){const a=T.pots[p.id]||0;if(!a)continue;p.balance=+(num(p.balance)+a).toFixed(2);p.tx.unshift({id:uid(),d:today(),t:now,a,note:nt,src:tag})}
   const I=S.invested[yr]=S.invested[yr]||{core:0,sat:0,by:{}};I.by=I.by||{};
   for(const id in T.by){const a=T.by[id];if(!a)continue;const h=S.holdings.find(x=>x.id===id),kind=kindOf(h);I[kind]=(I[kind]||0)+a;I.by[id]=(I.by[id]||0)+a;bumpHold(id,a);S.invTx.unshift({id:uid(),d:today(),t:now,a,kind,hid:id,key:'hold:'+id,note:nt,src:tag})}
   const usedSats=Object.keys(T.satBy||{}).filter(id=>T.satBy[id]>0),prevLast=S.lastSat||null;if(usedSats.length)S.lastSat=usedSats[usedSats.length-1];
-  S.months[k]={done:true,prevLastSat:prevLast,draft:d,applied:JSON.parse(JSON.stringify(T)),salary:r.salary,income:r.income,free:r.free,fixed:r.fixed,doneAt:today(),ticks:{}};
+  S.months[k]={done:true,ccPrev,prevLastSat:prevLast,draft:d,applied:JSON.parse(JSON.stringify(T)),salary:r.salary,income:r.income,free:r.free,fixed:r.fixed,doneAt:today(),ticks:{}};
   if(num(d.salary))S.plan[k]=num(d.salary);
   save();
 }
@@ -517,6 +522,7 @@ function undo(k){
   else if(I){I.core-=T.core;I.sat-=T.sat;I.by=I.by||{};if(m.coreId){I.by[m.coreId]=(I.by[m.coreId]||0)-T.core;bumpHold(m.coreId,-T.core)}for(const id in (T.satBy||{})){I.by[id]=(I.by[id]||0)-T.satBy[id];bumpHold(id,-T.satBy[id])}}
   S.invTx=S.invTx.filter(t=>t.src!==tag);
   if('prevLastSat' in m)S.lastSat=m.prevLastSat;
+  if(m.ccPrev)S.cc=JSON.parse(m.ccPrev);
   S.months[k]={done:false,draft:m.draft};save();
 }
 // ---------- manual moves ----------
@@ -575,7 +581,8 @@ function drawWiz(){
       <button class="notebtn empty" data-act="xadd"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON.plus}</svg>Add extra income</button></div>
       ${d.extras.length?`<p class="ctx" id="ctx"><b>Available</b> <span class="mute">· ${fmt(r.income)}</span></p>`:''}</div>`;
   }else if(cur==='card'){
-    body=head('Card repayment','Day-to-day spending this month')+`<div class="rvm">${amountBox('in-card',d.card)}${sugs('card',[[st.card,'Usual'],[pm&&pm.draft&&num(pm.draft.card),'Last month'],[st.card+600,'Bit more']],d.card)}</div>`;
+    const cy=S.cc.cycle;
+    body=head('Card repayment',cy?`You’ve used ${fmt(ccOwed())} of your ${nf.format(S.cc.limit)} limit`:'Day-to-day spending this month')+`<div class="rvm">${amountBox('in-card',d.card)}${sugs('card',[cy?[ccOwed(),'Repay it all']:null,[st.card,'Usual'],[pm&&pm.draft&&num(pm.draft.card),'Last month'],cy?null:[st.card+600,'Bit more']],d.card)}${cy?`<p class="ctx" id="ctx">${cardCtx(d)}</p>`:''}</div>`;
   }else if(cur==='plan'){
     const eq=(act,lbl,v,attrs='')=>`<button class="eqrow" data-act="${act}" ${attrs}><span>${lbl}</span><b class="num">${v}</b><svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
     body=`<div class="q">Here's what you have to plan</div><p class="sub">Tap any amount to change it.</p>
@@ -613,11 +620,13 @@ function drawWiz(){
   for(const i of P().querySelectorAll('.amount input'))fitAmt(i);
   const inp=P().querySelector('.amount input');if(inp&&!('ontouchstart' in window))inp.focus();
 }
+function cardCtx(d){const c=S.cc.cycle;if(!c)return '';const nb=Math.min(num(S.cc.limit),balAt(c,'9999-12-31')+num(d.card)),short=ccOwed()-num(d.card);return short>0.5?`<b>Next card cycle starts at ${fmt(nb)}</b> <span class="mute">· ${fmt(short)} still owed</span>`:`<b class="plus">Card fully repaid ✓</b> <span class="mute">· next cycle starts at ${fmt(nb)}</span>`}
 function goalLine(r){const st=S.settings,after=S.safety+r.safety;return after>=st.goal?`${fmt(after)} · goal reached 🎉`:`${nf.format(S.safety)} → ${nf.format(after)} of ${nf.format(st.goal)}`}
 function invCtx(r){const man=Object.entries(W.d.inv).filter(([id,v])=>v!==''&&v!=null&&W.d.invOn.includes(id)).reduce((a,[,v])=>a+num(v),0);if(man>r.restBeforeInv+0.5)return `<b class="warn">${fmt(man-r.restBeforeInv)} more than available</b> <span class="mute">· only ${fmt(r.restBeforeInv)} to invest</span>`;return r.left>0.5?`<b>Stays on your card</b> <span class="mute">· ${fmt(r.left)}</span>`:`<b class="plus">All sorted ✓</b>`}
 function live(){
   const s=steps(),cur=s[W.i],r=calc(W.k,W.d);
   if($('goaltxt'))$('goaltxt').innerHTML=goalLine(r);
+  if(cur==='card'&&$('ctx'))$('ctx').innerHTML=cardCtx(W.d);
   if(cur==='salary'&&$('ctx'))$('ctx').innerHTML=`<b>Available</b> <span class="mute">· ${fmt(r.income)}</span>`;
   if(cur==='invest'){if($('ctx'))$('ctx').innerHTML=invCtx(r);for(const i of P().querySelectorAll('[data-inv]')){const id=i.dataset.inv,v=W.d.inv[id];if(i!==document.activeElement&&W.d.invOn.includes(id)&&(v===''||v==null))i.value=nf.format(r.by[id]||0)}}
   if($('ovmLeft'))$('ovmLeft').textContent=fmt(leftAfter(cur,r));
@@ -805,6 +814,7 @@ function homeHtml(pay){
   const k=focusKey(),now=new Date(),total=S.pots.reduce((a,p)=>a+num(p.balance),0),acts=allActivity();
   return `<div class="ph"><div><div class="s">${MONTHS[now.getMonth()]} ${now.getFullYear()}</div><h1 class="t">Home</h1></div>${ibtn('addact','plus','Add activity')}</div>
   ${pay?`<section class="payrow" aria-label="Payday"><div class="payhead"><span class="e" aria-hidden="true">💸</span><span><b>${mname(k)} payday</b><span>${S.plan[k]?'≈ '+fmt(S.plan[k])+' landing · ':''}give every złoty a job</span></span></div><button class="btn sec" data-act="notyet">Not yet</button><button class="btn" data-act="open" data-k="${k}">I got paid</button></section>`:''}
+  ${ccNudge()}${ccCard()}
   <div class="money2">${safetyCard()}${invCard()}</div>
   <div class="lab"><span>Pots · <b>${fmt(total)}</b></span><button data-act="newpot">＋ New pot</button></div>
   <div class="mobonly"><div class="card">${S.pots.map(potRow).join('')||'<p class="small mute" style="margin:14px 0">No pots yet.</p>'}</div></div>
@@ -916,6 +926,8 @@ function openNote(cur,cb){
 function hasProgress(){
   if(editing==='pay')return !!W&&(W.i>1||W.d.extras.length>0);
   if(editing==='add')return num(AD.amt)>0||!!AD.note;
+  if(editing==='ccf')return !!CF&&CF.i>0;
+  if(editing==='cc'&&CC&&CC.view==='edit')return true;
   if(editing==='pot'&&PT&&PT.view==='edit'&&PT.draft){const p=PT.id&&S.pots.find(x=>x.id===PT.id),D=PT.draft;return p?(D.name!==p.name||D.emoji!==p.emoji||D.color!==p.color||num(D.monthly)!==num(p.monthly)||!!D.hasGoal!==hasGoal(p)||(D.hasGoal&&num(D.target)!==num(p.target))||+D.until!==+(p.until||0)):!!D.name.trim()}
   if(editing==='pot'&&PT&&PT.view==='amount')return num(PT.amt)>0;
   if(editing==='safety'&&SF&&SF.view==='amount')return num(SF.amt)>0;
@@ -1055,7 +1067,7 @@ function editTx(key,id){
   const t=findTx(key,id);if(!t)return;const neg=t.a<0;
   editAmount(neg?'Edit spending':'Edit amount',Math.abs(t.a),(v,note)=>{const a=num(v);if(!(a>=0))return;const before=stash();changeTx(key,id,neg?-a:a,note);save();refreshAll();okToast('Activity updated',before)},{note:t.corr?(t.note||''):(t.note||''),notePh:'Note',sub:dShort(t.d)+' · '+esc(bucketOf(key).name),required:true});
 }
-function refreshAll(){if(editing==='pot'&&PT&&S.pots.some(p=>p.id===PT.id))drawPot();else if(editing==='safety')drawSafety();else if(editing==='inv')drawInvest();else if(editing==='all')openAllAct();else if(!editing)render()}
+function refreshAll(){if(editing==='pot'&&PT&&S.pots.some(p=>p.id===PT.id))drawPot();else if(editing==='safety')drawSafety();else if(editing==='inv')drawInvest();else if(editing==='all')openAllAct();else if(editing==='cc'&&CC)drawCC();else if(!editing)render()}
 // ---------- month detail + all activity ----------
 function openMonth(k){editing='month';const m=S.months[k],done=m&&m.done;
   if(!done){setPanel(`${tbar(null,label(k),'Not planned yet')}<div class="card pad" style="margin-top:12px"><div class="small mute">Planned salary</div><div class="big">${S.plan[k]?'≈ '+fmt(S.plan[k]):'Not set'}</div><p class="small mute" style="margin:8px 0 0">Fixed costs ${fmt(fixedFor(k))} · usual card ${fmt(S.settings.card)}</p></div><div class="foot"><button class="btn" data-act="open" data-k="${k}">Plan ${mname(k)}</button></div>`);show();return}
@@ -1216,6 +1228,172 @@ $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')requestClose()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const mm=$('mini').firstElementChild;if(mm&&!mm.classList.contains('out')){closeMini();return}if(editing&&editing!=='anim')requestClose()}});
 window.addEventListener('beforeunload',e=>{if(S&&editing&&hasProgress()){e.preventDefault();e.returnValue=''}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S&&!editing)render()});
+// ---------- credit card weekly tracker ----------
+// A cycle runs from a start date to the day before the next salary. Weeks are Mon–Sun; part-weeks are pro-rated by day.
+// Each week's allowance = what's still left to spend in the cycle, spread evenly over the days left, so over- or under-spending
+// changes every remaining week a little instead of only the next one.
+const ccD=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const isoD=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const addD=(s,n)=>{const d=ccD(s);d.setDate(d.getDate()+n);return isoD(d)};
+const dDiff=(a,b)=>Math.round((ccD(b)-ccD(a))/864e5);
+const mondayOf=s=>addD(s,-((ccD(s).getDay()+6)%7));
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const dLong=s=>s?DOW[ccD(s).getDay()]+' '+dShort(s):'';
+function ccDefEnd(start){const d=ccD(start);if(d.getDate()<=10)return isoD(new Date(d.getFullYear(),d.getMonth()+1,0));return addD(isoD(new Date(d.getFullYear(),d.getMonth()+1,d.getDate())),-1)}
+function lastPayday(){const ds=Object.values(S.months).filter(m=>m.done&&m.doneAt).map(m=>m.doneAt).sort();const d=ds[ds.length-1];return d&&dDiff(d,today())<=45?d:null}
+const ccLog=c=>[...c.log].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.t||0)-(b.t||0));
+function balAt(c,day){let b=num(c.startBal);for(const x of ccLog(c))if(x.d<=day)b=num(x.bal);return b}
+function ccWeeks(c){const out=[];let ws=c.start;while(ws<=c.end){const we0=addD(mondayOf(ws),6),we=we0<c.end?we0:c.end;out.push({ws,we,days:dDiff(ws,we)+1});ws=addD(we,1)}return out}
+function ccCalc(c,day){
+  day=day||today();const rate=num(S.cc.weekly)/7,N=dDiff(c.start,c.end)+1,budget=rate*N,endGoal=num(c.startBal)-budget,cur=balAt(c,'9999-12-31');
+  const weeks=ccWeeks(c).map((w,i)=>{const b0=balAt(c,addD(w.ws,-1)),R=dDiff(w.ws,c.end)+1,allow=Math.max(0,b0-endGoal)*w.days/R,b1=balAt(c,w.we),spent=b0-b1;
+    return {...w,i,b0,allow,spent,left:allow-spent,goal:b0-allow,past:w.we<day,now:w.ws<=day&&day<=w.we,future:w.ws>day,updated:c.log.some(x=>x.d>=w.ws&&x.d<=w.we)}});
+  const wk=weeks.find(w=>w.now)||(day<c.start?weeks[0]:weeks[weeks.length-1]);
+  // future weeks: assume this week lands on its goal (or lower, if already over)
+  const base=Math.min(cur,wk.goal),Rn=dDiff(addD(wk.we,1),c.end)+1;
+  for(const w of weeks)if(w.i>wk.i)w.proj=Rn>0?Math.max(0,base-endGoal)*w.days/Rn:0;
+  const nextWeekly=Rn>0?Math.max(0,base-endGoal)/Rn*7:0;
+  return {N,budget,endGoal,cur,weeks,wk,nextWeekly,Rn,spentTotal:num(c.startBal)-cur,leftTotal:cur-endGoal,daysLeft:Math.max(0,dDiff(day<c.start?c.start:day,c.end)+1),ended:day>c.end,notYet:day<c.start};
+}
+function ccRoll(repaid){
+  const c=S.cc.cycle;if(!c)return;const cur=balAt(c,'9999-12-31');
+  S.cc.history.unshift({...c,endBal:cur,closed:today()});S.cc.history=S.cc.history.slice(0,24);
+  const start=today();S.cc.cycle={id:uid(),start,end:ccDefEnd(start),startBal:Math.min(num(S.cc.limit),+(cur+repaid).toFixed(2)),log:[]};
+}
+const ccOwed=()=>{const c=S.cc.cycle;return c?Math.max(0,Math.round((num(S.cc.limit)-balAt(c,'9999-12-31'))*100)/100):0};
+const ccWeekLbl=w=>w.ws.slice(0,7)===w.we.slice(0,7)?(w.ws===w.we?dShort(w.ws):`${+w.ws.slice(8)}–${dShort(w.we)}`):`${dShort(w.ws)}–${dShort(w.we)}`;
+
+function ccCard(){
+  const c=S.cc.cycle;
+  if(!c)return `<button class="card pad" data-act="cc" aria-label="Credit card, start tracking"><div class="stat"><div class="l">${chip('💳',null,58)}<div style="min-width:0"><div class="small mute">Credit card</div><div class="big">Start tracking</div><div class="sub">${nf.format(S.cc.weekly)} zł a week · resets every Monday</div></div></div></div></button>`;
+  const r=ccCalc(c),w=r.wk,over=w.left<-0.5,pct=w.allow>0?w.spent/w.allow:(w.spent>0?1:0);
+  const sub=r.ended?'Cycle ended · start a new one':r.notYet?'Starts '+dLong(c.start):`${over?'':'✓ On track · '}Week ${w.i+1} of ${r.weeks.length}${over?' · resets Mon':''}`;
+  return `<button class="card pad" data-act="cc" data-dest="cc" aria-label="Credit card, open"><div class="stat"><div class="l">${ring(58,Math.min(1,pct),'💳',over?'coral':'amber',5,22)}<div style="min-width:0"><div class="small mute">${over?'Over this week':'Left this week'}</div><div class="big ${over?'warn':''}" data-v>${fmt(Math.abs(Math.round(w.left)))}</div><div class="sub">${sub}</div></div></div>
+  <div class="r"><div><span>Card balance</span><b>${fmt(r.cur)}</b></div><div><span>Goal ${DOW[ccD(w.we).getDay()]}</span><b>${fmt(w.goal)}</b></div></div></div></button>`;
+}
+// end-of-week nudge on Home: Sunday, or Monday/Tuesday if last week never got a balance
+function ccNudge(){
+  const c=S.cc.cycle;if(!c)return '';const t=today(),r=ccCalc(c);if(r.ended||r.notYet)return '';
+  const dow=ccD(t).getDay();
+  if(dow===0&&!c.log.some(x=>x.d===t))return `<div class="lab"><span>💳 Week ends today</span><button data-act="ccupd">Update card balance</button></div>`;
+  if(dow===1||dow===2){const lw=r.weeks.find(w=>w.we===addD(mondayOf(t),-1));if(lw&&!lw.updated)return `<div class="lab"><span>💳 How did last week go?</span><button data-act="ccupd" data-sun="1">Add Sunday’s balance</button></div>`}
+  return '';
+}
+
+// detail page
+let CC=null;
+function openCC(){if(!S.cc.cycle)return openCCF();CC={view:'view',del:false};editing='cc';drawCC();show()}
+function drawCC(){
+  const c=S.cc.cycle;if(!c){hide();return}
+  const r=ccCalc(c),w=r.wk,over=w.left<-0.5,pct=w.allow>0?w.spent/w.allow:(w.spent>0?1:0),col=over?'coral':'amber';
+  if(CC.view==='edit'){const D=CC.draft;
+    return setPanel(`${tbar('ccview','Edit card cycle','Credit card')}
+    <div class="hero">${ring(96,Math.min(1,pct),'💳',col,6,38)}</div>
+    <div class="lab"><span>This cycle</span></div><div class="card">
+      ${sf('cce-sb','Starting balance',D.startBal,'data-cce="startBal"')}
+      <label class="frow" for="cce-start"><span>Counts from</span><input type="date" class="field date" id="cce-start" data-cce="start" value="${esc(D.start)}"></label>
+      <label class="frow" for="cce-end"><span>Until</span><input type="date" class="field date" id="cce-end" data-cce="end" value="${esc(D.end)}"></label></div>
+    <div class="lab"><span>Your card</span></div><div class="card">${sf('cce-wk','Spending a week',D.weekly,'data-cce="weekly"')}${sf('cce-lim','Card limit',D.limit,'data-cce="limit"')}</div>
+    <button class="link fxdel" data-act="ccdel" style="align-self:center"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>${CC.del?'Tap again to stop tracking this cycle':'Stop tracking this cycle'}</button>
+    <div class="foot"><button class="btn" data-act="ccsave">Save</button></div>`,col)}
+  const rate=num(S.cc.weekly)/7,perWeekLeft=r.daysLeft?Math.max(0,r.leftTotal)/r.daysLeft*7:0;
+  const wkRow=x=>{const st=x.future?String(x.i+1):x.now?'📍':x.left<-0.5?'⚠️':'✓';
+    const d=x.future?`≈ ${nf.format(x.proj||0)} zł to spend`:`${nf.format(Math.max(0,x.spent))} of ${nf.format(x.allow)} spent${x.past&&!x.updated?' · no update':''}`;
+    const v=x.future?'':`<span class="v ${x.left<-0.5?'warn':'plus'}">${x.left<-0.5?'−'+fmt(-x.left):'+'+fmt(x.left)}</span>`;
+    return `<div class="row static">${chip(st,x.now?col:null,34)}<span class="m"><span class="n">Week ${x.i+1} · ${ccWeekLbl(x)}${x.days<7?` <span class="tag">${x.days} days</span>`:''}</span><span class="d">${d}</span></span>${v}</div>`};
+  const L=ccLog(c).reverse(),prevOf=x=>{const s=ccLog(c),i=s.findIndex(y=>y.id===x.id);return i>0?num(s[i-1].bal):num(c.startBal)};
+  const logRows=L.map(x=>{const ch=num(x.bal)-prevOf(x);return `<button class="row" data-act="ccl" data-id="${esc(x.id)}" aria-label="Balance ${fmt(x.bal)} on ${dShort(x.d)}, edit">${chip('💳')}<span class="m"><span class="n">${fmt(x.bal)}</span><span class="d">${dLong(x.d)}${x.note?' · '+esc(x.note):''}</span></span><span class="v ${ch>0?'plus':''}">${ch<0?'−'+fmt(-ch)+' spent':ch>0?'+'+fmt(ch):'no change'}</span><span class="more" aria-hidden="true">${DOTS}</span></button>`}).join('');
+  const hist=S.cc.history.map(h=>{const n=dDiff(h.start,h.end)+1,b=num(S.cc.weekly)/7*n,sp=num(h.startBal)-num(h.endBal),d=b-sp;
+    return `<div class="row static">${chip(d<-0.5?'⚠️':'✓')}<span class="m"><span class="n">${dShort(h.start)} – ${dShort(h.end)}</span><span class="d">${nf.format(sp)} of ${nf.format(b)} spent</span></span><span class="v ${d<-0.5?'warn':'plus'}">${d<-0.5?'−'+fmt(-d):'+'+fmt(d)}</span></div>`}).join('');
+  setPanel(`${tbar(null,'Credit card',`${dShort(c.start)} – ${dShort(c.end)}`,editBtn('ccedit'))}
+  <div class="hero">${ring(128,Math.min(1,pct),'💳',col,7,46)}<div class="small mute" style="margin-top:8px">${over?'Over this week':r.notYet?'First week':'Left this week'}</div><div class="amt ${over?'warn':''}" style="margin-top:0">${fmt(Math.abs(Math.round(w.left)))}</div>
+    <div class="meta"><span>Spent <b>${nf.format(Math.max(0,w.spent))}</b> of <b>${nf.format(w.allow)}</b></span><span>Goal ${DOW[ccD(w.we).getDay()]} <b>${nf.format(w.goal)}</b></span></div></div>
+  <div class="two"><button class="btn" data-act="ccupd">Update balance</button><button class="btn sec" data-act="ccnew">New cycle</button></div>
+  <div class="card"><div class="row static">${chip('💳')}<span class="m"><span class="n">Card balance</span><span class="d">Used ${nf.format(r.spentTotal)} · limit ${nf.format(S.cc.limit)}</span></span><span class="v">${fmt(r.cur)}</span></div>
+    <div class="row static">${chip('🗓️')}<span class="m"><span class="n">Left this cycle</span><span class="d">${r.ended?'Cycle ended '+dLong(c.end):r.Rn>0?`≈ ${nf.format(r.nextWeekly)} a week from Monday`:`${r.daysLeft} days left`}</span></span><span class="v ${r.leftTotal<-0.5?'warn':''}">${r.leftTotal<-0.5?'−'+fmt(-r.leftTotal):fmt(r.leftTotal)}</span></div></div>
+  <div class="lab"><span>Weeks</span><b>${fmt(r.budget)}</b></div><div class="card">${r.weeks.map(wkRow).join('')}</div>
+  <div class="lab"><span>Balance updates</span></div><div class="card">${logRows}<div class="row static">${chip('🏁')}<span class="m"><span class="n">${fmt(c.startBal)}</span><span class="d">${dLong(c.start)} · start of cycle</span></span></div></div>
+  ${hist?`<div class="lab"><span>Past cycles</span></div><div class="card">${hist}</div>`:''}`,col);
+}
+// update / edit a balance entry (small sheet)
+function openCCUpd(id,sunday){
+  const c=S.cc.cycle;if(!c)return;const x=id&&c.log.find(y=>y.id===id),t=today(),lastSun=addD(mondayOf(t),-1);
+  const canSun=!x&&lastSun>=c.start&&lastSun<t;let day=x?x.d:(sunday&&canSun?lastSun:t);
+  const dates=x?[]:[[t,'Today']].concat(canSun?[[lastSun,'End of last week · '+dLong(lastSun)]]:[]);
+  openMini(`<h3>${x?'Edit card balance':'Card balance'}</h3><p class="msub">${x?dLong(x.d):'Available balance in your banking app'}</p><div class="amount" style="margin:14px 0"><input id="m-amt" inputmode="decimal" value="${esc(x?nf.format(num(x.bal)):'')}" placeholder="${esc(nf.format(balAt(c,'9999-12-31')))}" aria-label="Card balance in złoty"><span>zł</span></div>
+    ${dates.length>1?`<div class="sugs" role="radiogroup" aria-label="Date">${dates.map(([d,l])=>`<button class="sug${d===day?' on':''}" role="radio" aria-checked="${d===day}" data-act="ccdate" data-v="${d}">${esc(l)}</button>`).join('')}</div>`:''}
+    <input class="field" id="m-note" value="${esc(x?x.note||'':'')}" placeholder="Note (optional)" aria-label="Note" style="margin-top:8px">
+    ${x?'<button class="link fxdel" data-act="mremove"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Delete this update</button>':''}
+    <div class="btns" style="margin-top:12px"><button class="btn" data-act="msave">Save</button></div>`,
+    {save:()=>{const v=$('m-amt').value;if(v.trim()===''){errToast('Type the balance first');return false}const before=stash(),bal=num(v),note=$('m-note').value.trim(),d=($('mini').querySelector('[data-act=ccdate].on')||{dataset:{v:day}}).dataset.v;
+      if(x)Object.assign(x,{bal,note});else c.log.push({id:uid(),d,t:Date.now(),bal,note});save();refreshAll();
+      const r=ccCalc(c),w=r.weeks.find(y=>y.ws<=d&&d<=y.we)||r.wk;okToast(w.now?(w.left<-0.5?`Card updated · ${fmt(-w.left)} over this week`:`Card updated · ${fmt(w.left)} left this week`):`Card updated · week ${w.i+1} ${w.left<-0.5?fmt(-w.left)+' over':fmt(w.left)+' under'}`,before);return true},
+     remove:x?()=>{const before=stash();c.log=c.log.filter(y=>y.id!==x.id);save();refreshAll();okToast('Balance update deleted',before)}:null});
+  const i=$('m-amt');fitAmt(i);i.addEventListener('input',()=>fitAmt(i));setTimeout(()=>{i.focus();i.select()},80);
+}
+
+// start-a-cycle flow (same shape as payday)
+let CF=null;
+function ccfSteps(){const s=['bal','start','end'];if(CF.start<today())s.push('now');s.push('sum');return s}
+function openCCF(){const c=S.cc.cycle,pd=lastPayday(),t=today(),first=t.slice(0,8)+'01',start=pd||first;
+  CF={i:0,bal:c?'':num(S.cc.limit),start,end:ccDefEnd(start),now:'',dir:1,anim:true,fromCC:editing==='cc'};editing='ccf';drawCCF();show()}
+function ccfGo(n){CF.anim=true;CF.dir=n>CF.i?1:-1;CF.i=Math.max(0,Math.min(ccfSteps().length-1,n));drawCCF()}
+const ccChips=(f,list,cur)=>`<div class="sugs">${list.filter((s,i,a)=>s&&s[0]!==''&&s[0]!=null&&a.findIndex(t=>t&&String(t[0])===String(s[0]))===i).map(([v,t])=>`<button class="sug ${String(cur)===String(v)?'on':''}" data-act="ccsug" data-f="${f}" data-v="${esc(v)}">${esc(t)}</button>`).join('')}</div>`;
+function ccfDraft(){return {id:'draft',start:CF.start,end:CF.end,startBal:num(CF.bal),log:CF.now!==''&&CF.start<today()?[{id:'n',d:today(),t:1,bal:num(CF.now)}]:[]}}
+function ccfCtx(){const s=ccfSteps()[CF.i],rate=num(S.cc.weekly)/7;
+  if(s==='start'){const w=ccWeeks({start:CF.start,end:CF.end<CF.start?ccDefEnd(CF.start):CF.end})[0];return w.days<7?`<b>Week 1 is ${w.days} days</b> <span class="mute">· ${fmt(rate*w.days)} to spend</span>`:`<b>Starts on a Monday</b> <span class="mute">· full first week</span>`}
+  if(s==='end'){if(CF.end<CF.start)return '<b class="warn">Pick a date after the start</b>';const n=dDiff(CF.start,CF.end)+1;return `<b>${n} days · ${ccWeeks({start:CF.start,end:CF.end}).length} weeks</b> <span class="mute">· ${fmt(rate*n)} to spend</span>`}
+  if(s==='now'){const r=ccCalc(ccfDraft()),w=r.wk;return CF.now===''?'<span class="mute">You can skip this and add it later</span>':w.left<-0.5?`<b class="warn">${fmt(-w.left)} over this week</b>`:`<b class="plus">${fmt(w.left)} left this week</b>`}
+  return ''}
+function drawCCF(){
+  const s=ccfSteps(),cur=s[CF.i],t=today(),c=S.cc.cycle,pd=lastPayday(),first=t.slice(0,8)+'01';
+  const top=`<div class="wtop">${CF.i>0?ibtn('ccfback','back','Back'):'<span style="width:44px"></span>'}<div class="prog" aria-hidden="true">${s.map((_,i)=>`<i class="${i<=CF.i?'on':''}"></i>`).join('')}</div>${ibtn('close','close','Close')}</div>`;
+  let body='',cta='Continue',act='ccfnext',sec='';
+  if(cur==='bal'){body=head('Starting balance','Available on your card when this cycle starts')+`<div class="rvm">${amountBox('cf-bal',CF.bal)}${ccChips('bal',[[num(S.cc.limit),'Fully repaid · '+nf.format(S.cc.limit)],c?[Math.round(balAt(c,'9999-12-31')*100)/100,'Balance now · '+nf.format(balAt(c,'9999-12-31'))]:null],CF.bal)}<p class="small mute" style="text-align:center;max-width:300px;margin:4px 0 0">Didn’t repay everything? Type what was available, the weeks count down from there.</p></div>`}
+  else if(cur==='start'){body=head('Count from','When did you start spending from this cycle?')+`<div class="rvm"><div class="amt" style="font-size:34px;font-weight:600;letter-spacing:-.02em">${dLong(CF.start)}</div>${ccChips('start',[pd?[pd,'Payday · '+dShort(pd)]:null,[first,'1st of '+MONTHS[ccD(t).getMonth()]],[t,'Today']],CF.start)}<label class="frow" style="border:0;max-width:300px;width:100%" for="cf-start"><span>Or pick a date</span><input type="date" class="field date" id="cf-start" value="${esc(CF.start)}"></label><p class="ctx" id="ctx">${ccfCtx()}</p></div>`}
+  else if(cur==='end'){const pe=ccDefEnd(CF.start),eom=isoD(new Date(ccD(CF.start).getFullYear(),ccD(CF.start).getMonth()+1,0)),nx=addD(isoD(new Date(ccD(CF.start).getFullYear(),ccD(CF.start).getMonth()+1,ccD(CF.start).getDate())),-1);
+    body=head('Until','The day before your next salary')+`<div class="rvm"><div class="amt" style="font-size:34px;font-weight:600;letter-spacing:-.02em">${dLong(CF.end)}</div>${ccChips('end',[[pe,'Suggested · '+dShort(pe)],[eom,'End of '+MONTHS[ccD(eom).getMonth()]],[nx,'Month from start · '+dShort(nx)]],CF.end)}<label class="frow" style="border:0;max-width:300px;width:100%" for="cf-end"><span>Or pick a date</span><input type="date" class="field date" id="cf-end" value="${esc(CF.end)}"></label><p class="ctx" id="ctx">${ccfCtx()}</p></div>`}
+  else if(cur==='now'){body=head('Balance today','So we know how this week is going')+`<div class="rvm">${amountBox('cf-now',CF.now,nf.format(num(CF.bal)))}${ccChips('now',[[num(CF.bal),'Nothing spent yet']],CF.now)}<p class="ctx" id="ctx">${ccfCtx()}</p></div>`;sec=CF.now===''?'':`<button class="btn sec" data-act="ccfskip">Skip for now</button>`}
+  else{const D=ccfDraft(),r=ccCalc(D);
+    body=`<div class="q">Your card plan</div><p class="sub">${dShort(CF.start)} – ${dShort(CF.end)} · ${r.weeks.length} weeks · ${fmt(r.budget)} to spend</p>
+    <div class="card">${r.weeks.map(w=>`<div class="row static">${chip(w.now?'📍':w.past?(w.left<-0.5?'⚠️':'✓'):String(w.i+1),w.now?'amber':null,34)}<span class="m"><span class="n">Week ${w.i+1} · ${ccWeekLbl(w)}${w.days<7?` <span class="tag">${w.days} days</span>`:''}</span><span class="d">${w.future?'≈ '+nf.format(w.proj??w.allow)+' zł to spend':nf.format(Math.max(0,w.spent))+' of '+nf.format(w.allow)+' spent'}</span></span><b class="num">${w.future?'':(w.left<-0.5?'−'+fmt(-w.left):fmt(w.left)+' left')}</b></div>`).join('')}</div>
+    <p class="small mute" style="text-align:center;margin:0">Overspend one week and the rest of the weeks shrink a little. Underspend and they grow.</p>`;
+    cta=c?'Start new cycle':'Start tracking';act='ccfdone'}
+  P().className='panel wiz';
+  P().innerHTML=`<div class="wizgrid solo"><div class="wizmain">${top}<div class="step ${CF.anim?(CF.dir<0?'back':''):'noanim'}">${body}<div class="foot">${sec}<button class="btn" id="cta" data-act="${act}">${cta}</button></div></div></div></div>`;
+  CF.anim=false;for(const i of P().querySelectorAll('.amount input'))fitAmt(i);
+  const inp=P().querySelector('.amount input');if(inp&&!('ontouchstart' in window))inp.focus();
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='cc')openCC();
+  else if(a==='ccupd'){if(!S.cc.cycle)return openCCF();openCCUpd(null,!!b.dataset.sun)}
+  else if(a==='ccdate'){for(const x of $('mini').querySelectorAll('[data-act=ccdate]')){const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-checked',on)}}
+  else if(a==='ccl')openCCUpd(b.dataset.id);
+  else if(a==='ccnew')openCCF();
+  else if(a==='ccview'){VIEWDIR='back';CC.view='view';drawCC()}
+  else if(a==='ccedit'){const c=S.cc.cycle;CC.view='edit';CC.del=false;CC.draft={startBal:c.startBal,start:c.start,end:c.end,weekly:S.cc.weekly,limit:S.cc.limit};drawCC()}
+  else if(a==='ccdel'){if(!CC.del){CC.del=true;const y=P().scrollTop;drawCC();P().scrollTop=y;return}const before=stash();S.cc.cycle=null;save();hide();okToast('Card cycle stopped',before)}
+  else if(a==='ccsave'){const D=CC.draft;if(!D.start||!D.end||D.end<D.start){errToast('The end date needs to be after the start');return}if(!(num(D.weekly)>0)){errToast('Set how much you want to spend a week');return}
+    const before=stash(),c=S.cc.cycle;Object.assign(c,{startBal:num(D.startBal),start:D.start,end:D.end});c.log=c.log.filter(x=>x.d>=c.start);S.cc.weekly=num(D.weekly);S.cc.limit=num(D.limit)||20000;save();VIEWDIR='back';CC.view='view';drawCC();okToast('Card cycle saved',before)}
+  // flow
+  else if(a==='ccfback')ccfGo(CF.i-1);
+  else if(a==='ccfskip'){CF.now='';ccfGo(CF.i+1)}
+  else if(a==='ccsug'){const f=b.dataset.f;CF[f]=f==='start'||f==='end'?b.dataset.v:b.dataset.v;if(f==='start'&&CF.end<=CF.start)CF.end=ccDefEnd(CF.start);if(f==='start')CF.end=ccDefEnd(CF.start);drawCCF()}
+  else if(a==='ccfnext'){const s=ccfSteps()[CF.i];if(s==='bal'&&String(CF.bal).trim()===''){errToast('Type the starting balance first');return}if(s==='end'&&CF.end<CF.start){errToast('The end date needs to be after the start');return}ccfGo(CF.i+1)}
+  else if(a==='ccfdone'){const before=stash(),old=S.cc.cycle;if(old)S.cc.history.unshift({...old,endBal:balAt(old,'9999-12-31'),closed:today()});
+    const c={id:uid(),start:CF.start,end:CF.end,startBal:num(CF.bal),log:[]};if(CF.now!==''&&CF.start<today())c.log.push({id:uid(),d:today(),t:Date.now(),bal:num(CF.now),note:''});S.cc.cycle=c;save();
+    CC={view:'view',del:false};editing='cc';VIEWDIR='';drawCC();if(!RM())confetti(40);okToast(old?'New card cycle started':'Card tracking started',before)}
+});
+P().addEventListener('input',e=>{const t=e.target;
+  if(editing==='ccf'){if(t.id==='cf-bal'){CF.bal=t.value;for(const s of P().querySelectorAll('.sug'))s.classList.toggle('on',String(num(s.dataset.v))===String(num(t.value))&&t.value!=='')}
+    else if(t.id==='cf-now'){CF.now=t.value;const x=$('ctx');if(x)x.innerHTML=ccfCtx()}}
+  else if(editing==='cc'&&CC&&CC.view==='edit'&&t.dataset.cce)CC.draft[t.dataset.cce]=t.dataset.cce==='start'||t.dataset.cce==='end'?t.value:t.value;
+});
+P().addEventListener('change',e=>{const t=e.target;if(editing==='ccf'&&(t.id==='cf-start'||t.id==='cf-end')&&t.value){if(t.id==='cf-start'){CF.start=t.value;CF.end=ccDefEnd(t.value)}else CF.end=t.value;drawCCF()}
+  else if(editing==='cc'&&CC&&CC.view==='edit'&&t.dataset.cce)CC.draft[t.dataset.cce]=t.value});
+
 boot();
 }
 </script>
