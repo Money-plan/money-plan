@@ -352,7 +352,7 @@ details.ovm .ov{margin-top:8px}
 <script>
 {
 const KEY='money-plan-v1';
-const APP_VERSION='5 Dec 2026 · 23:50';
+const APP_VERSION='5 Dec 2026 · 23:55';
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const MSHORT=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const nf={format:n=>{const r=Math.round(typeof n==='number'?n:num(n)),t=String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g,' ');return (r<0?'−':'')+t}};
@@ -1270,7 +1270,7 @@ function ccCard(){
   const c=S.cc.cycle;
   if(!c)return `<button class="card pad" data-act="cc" aria-label="Credit card, start tracking"><div class="stat"><div class="l">${chip('💳',null,58)}<div style="min-width:0"><div class="small mute">Credit card</div><div class="big">Start tracking</div><div class="sub">${nf.format(S.cc.weekly)} zł a week · resets every Monday</div></div></div></div></button>`;
   const r=ccCalc(c),w=r.wk,fresh=ccFresh(c,w),over=fresh&&w.left<-0.5,pct=fresh?(w.allow>0?w.spent/w.allow:(w.spent>0?1:0)):0;
-  const sub=r.ended?'Cycle ended · start a new one':r.notYet?'Starts '+dLong(c.start):!fresh?'Update your balance to check':over?`<span class="warn">${fmt(-w.left)} over</span> · week ${w.i+1} of ${r.weeks.length}`:`✓ ${fmt(w.left)} left to spend`;
+  const sub=r.ended?'Cycle ended · start a new one':r.notYet?'Starts '+dLong(c.start):!fresh?'Update your balance to check':over?`<span class="warn">⚠️ ${fmt(-w.left)} over goal</span>`:`✓ ${fmt(w.left)} left to spend`;
   return `<button class="card pad" data-act="cc" data-dest="cc" aria-label="Credit card, open"><div class="stat"><div class="l">${ring(58,Math.min(1,pct),'💳',over?'coral':'amber',5,22)}<div style="min-width:0"><div class="small mute">Card goal by ${DOW[ccD(w.we).getDay()]}</div><div class="big" data-v>${fmt(w.goal)}</div><div class="sub">${sub}</div></div></div>
   <div class="r"><div><span>Card now</span><b>${fmt(r.cur)}</b></div><div><span>This week</span><b>${fmt(w.allow)}</b></div></div></div></button>`;
 }
@@ -1310,7 +1310,7 @@ function drawCC(){
     return `<div class="row static">${chip(d<-0.5?'⚠️':'✓')}<span class="m"><span class="n">${dShort(h.start)} – ${dShort(h.end)}</span><span class="d">${nf.format(sp)} of ${nf.format(b)} spent</span></span><span class="v ${d<-0.5?'warn':'plus'}">${d<-0.5?'−'+fmt(-d):'+'+fmt(d)}</span></div>`}).join('');
   setPanel(`${tbar(null,'Credit card',`${dShort(c.start)} – ${dShort(c.end)}`,editBtn('ccedit'))}
   <div class="hero">${ring(128,fresh?Math.min(1,pct):0,'💳',col,7,46)}<div class="small mute" style="margin-top:8px">Keep at least this on the card by ${dLong(w.we)}</div><div class="amt" style="margin-top:0">${fmt(w.goal)}</div>
-    <div class="meta">${fresh?(over?`<b class="warn">${fmt(-w.left)} over</b>`:`<span>Left to spend <b>${fmt(w.left)}</b></span>`):'<span>Update your balance to check</span>'}<span>Card now <b>${nf.format(r.cur)}</b></span><span>This week <b>${nf.format(w.allow)}</b></span></div></div>
+    <div class="meta">${fresh?(over?`<b class="warn">⚠️ ${fmt(-w.left)} over this week’s goal</b>`:`<span>Left to spend <b>${fmt(w.left)}</b></span>`):'<span>Update your balance to check</span>'}<span>Card now <b>${nf.format(r.cur)}</b></span><span>This week <b>${nf.format(w.allow)}</b></span></div></div>
   <div class="two"><button class="btn" data-act="ccupd">Update balance</button><button class="btn sec" data-act="ccnew">New cycle</button></div>
   <div class="card"><div class="row static">${chip('💳')}<span class="m"><span class="n">Card balance</span><span class="d">Used ${nf.format(r.spentTotal)} · limit ${nf.format(S.cc.limit)}</span></span><span class="v">${fmt(r.cur)}</span></div>
     <div class="row static">${chip('🗓️')}<span class="m"><span class="n">Left this cycle</span><span class="d">${r.ended?'Cycle ended '+dLong(c.end):r.Rn>0?`≈ ${nf.format(r.nextWeekly)} a week from Monday`:`${r.daysLeft} days left`}</span></span><span class="v ${r.leftTotal<-0.5?'warn':''}">${r.leftTotal<-0.5?'−'+fmt(-r.leftTotal):fmt(r.leftTotal)}</span></div></div>
