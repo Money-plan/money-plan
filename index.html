@@ -181,6 +181,8 @@ label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 .frow input.date{color:var(--ink);font-family:inherit;max-width:none}
 [data-scheme=dark] input[type=date]{color-scheme:dark}
 .rvm .frow{justify-content:center}
+.cpick{position:relative;display:inline-flex}.cpick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0;margin:0;font-size:16px}
+.cpick:focus-within .sug{outline:2px solid var(--ink);outline-offset:2px}
 .fin{display:flex;align-items:baseline;justify-content:flex-end;gap:5px;flex:0 1 auto}
 .frow .fin input{width:9ch;max-width:none;text-align:right}
 .fin em{font-style:normal;color:var(--mute);font-size:15px;font-weight:500}
@@ -350,7 +352,7 @@ details.ovm .ov{margin-top:8px}
 <script>
 {
 const KEY='money-plan-v1';
-const APP_VERSION='5 Dec 2026 · 23:40';
+const APP_VERSION='5 Dec 2026 · 23:35';
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const MSHORT=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const nf={format:n=>{const r=Math.round(typeof n==='number'?n:num(n)),t=String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g,' ');return (r<0?'−':'')+t}};
@@ -1336,8 +1338,9 @@ function openCCUpd(id,sunday){
 let CF=null;
 function ccfSteps(){const s=['bal','start','end'];if(CF.start<today())s.push('now');s.push('sum');return s}
 function openCCF(){const c=S.cc.cycle,pd=lastPayday(),t=today(),first=t.slice(0,8)+'01',start=pd||first;
-  CF={i:0,bal:c?'':num(S.cc.limit),start,end:ccDefEnd(start),now:'',dir:1,anim:true,fromCC:editing==='cc'};editing='ccf';drawCCF();show()}
+  CF={i:0,bal:c?'':num(S.cc.limit),start:first,end:ccDefEnd(first),now:'',dir:1,anim:true,fromCC:editing==='cc'};editing='ccf';drawCCF();show()}
 function ccfGo(n){CF.anim=true;CF.dir=n>CF.i?1:-1;CF.i=Math.max(0,Math.min(ccfSteps().length-1,n));drawCCF()}
+const ccPick=(f,id,cur,known)=>{const on=!known.includes(cur);return `<span class="cpick"><button class="sug${on?' on':''}" tabindex="-1" aria-hidden="true">${on?'Custom · '+dShort(cur):'Custom'}</button><input type="date" id="${id}" value="${esc(cur)}" aria-label="Pick a custom date"></span>`};
 const ccChips=(f,list,cur)=>`<div class="sugs">${list.filter((s,i,a)=>s&&s[0]!==''&&s[0]!=null&&a.findIndex(t=>t&&String(t[0])===String(s[0]))===i).map(([v,t])=>`<button class="sug ${String(cur)===String(v)?'on':''}" data-act="ccsug" data-f="${f}" data-v="${esc(v)}">${esc(t)}</button>`).join('')}</div>`;
 function ccfDraft(){return {id:'draft',start:CF.start,end:CF.end,startBal:num(CF.bal),log:CF.now!==''&&CF.start<today()?[{id:'n',d:today(),t:1,bal:num(CF.now)}]:[]}}
 function ccfCtx(){const s=ccfSteps()[CF.i],rate=num(S.cc.weekly)/7;
@@ -1350,9 +1353,9 @@ function drawCCF(){
   const top=`<div class="wtop">${CF.i>0?ibtn('ccfback','back','Back'):'<span style="width:44px"></span>'}<div class="prog" aria-hidden="true">${s.map((_,i)=>`<i class="${i<=CF.i?'on':''}"></i>`).join('')}</div>${ibtn('close','close','Close')}</div>`;
   let body='',cta='Continue',act='ccfnext',sec='';
   if(cur==='bal'){body=head('Starting balance','Available on your card when this cycle starts')+`<div class="rvm">${amountBox('cf-bal',CF.bal)}${ccChips('bal',[[num(S.cc.limit),'Fully repaid · '+nf.format(S.cc.limit)],c?[Math.round(balAt(c,'9999-12-31')*100)/100,'Balance now · '+nf.format(balAt(c,'9999-12-31'))]:null],CF.bal)}<p class="small mute" style="text-align:center;max-width:300px;margin:4px 0 0">Didn’t repay everything? Type what was available, the weeks count down from there.</p></div>`}
-  else if(cur==='start'){body=head('Count from','When did you start spending from this cycle?')+`<div class="rvm"><div class="amt" style="font-size:34px;font-weight:600;letter-spacing:-.02em">${dLong(CF.start)}</div>${ccChips('start',[pd?[pd,'Payday · '+dShort(pd)]:null,[first,'1st of '+MONTHS[ccD(t).getMonth()]],[t,'Today']],CF.start)}<label class="frow" style="border:0;max-width:300px;width:100%" for="cf-start"><span>Or pick a date</span><input type="date" class="field date" id="cf-start" value="${esc(CF.start)}"></label><p class="ctx" id="ctx">${ccfCtx()}</p></div>`}
+  else if(cur==='start'){body=head('Start date','When does this cycle start?')+`<div class="rvm"><div class="amt" style="font-size:34px;font-weight:600;letter-spacing:-.02em">${dLong(CF.start)}</div>${ccChips('start',[[first,'1st of '+MONTHS[ccD(t).getMonth()]],[t,'Today']],CF.start).replace(/<\/div>$/,ccPick('start','cf-start',CF.start,[first,t])+'</div>')}<p class="ctx" id="ctx">${ccfCtx()}</p></div>`}
   else if(cur==='end'){const pe=ccDefEnd(CF.start),eom=isoD(new Date(ccD(CF.start).getFullYear(),ccD(CF.start).getMonth()+1,0)),nx=addD(isoD(new Date(ccD(CF.start).getFullYear(),ccD(CF.start).getMonth()+1,ccD(CF.start).getDate())),-1);
-    body=head('Until','The day before your next salary')+`<div class="rvm"><div class="amt" style="font-size:34px;font-weight:600;letter-spacing:-.02em">${dLong(CF.end)}</div>${ccChips('end',[[pe,'Suggested · '+dShort(pe)],[eom,'End of '+MONTHS[ccD(eom).getMonth()]],[nx,'Month from start · '+dShort(nx)]],CF.end)}<label class="frow" style="border:0;max-width:300px;width:100%" for="cf-end"><span>Or pick a date</span><input type="date" class="field date" id="cf-end" value="${esc(CF.end)}"></label><p class="ctx" id="ctx">${ccfCtx()}</p></div>`}
+    body=head('Until','The day before your next salary')+`<div class="rvm"><div class="amt" style="font-size:34px;font-weight:600;letter-spacing:-.02em">${dLong(CF.end)}</div>${ccChips('end',[[pe,'Suggested · '+dShort(pe)],[eom,'End of '+MONTHS[ccD(eom).getMonth()]],[nx,'Month from start · '+dShort(nx)]],CF.end).replace(/<\/div>$/,ccPick('end','cf-end',CF.end,[pe,eom,nx])+'</div>')}<p class="ctx" id="ctx">${ccfCtx()}</p></div>`}
   else if(cur==='now'){body=head('Balance today','So we know how this week is going')+`<div class="rvm">${amountBox('cf-now',CF.now,nf.format(num(CF.bal)))}${ccChips('now',[[num(CF.bal),'Nothing spent yet']],CF.now)}<p class="ctx" id="ctx">${ccfCtx()}</p></div>`;sec=CF.now===''?'':`<button class="btn sec" data-act="ccfskip">Skip for now</button>`}
   else{const D=ccfDraft(),r=ccCalc(D);
     body=`<div class="q">Your card plan</div><p class="sub">${dShort(CF.start)} – ${dShort(CF.end)} · ${r.weeks.length} weeks · ${fmt(r.budget)} to spend</p>
@@ -1391,6 +1394,7 @@ P().addEventListener('input',e=>{const t=e.target;
     else if(t.id==='cf-now'){CF.now=t.value;const x=$('ctx');if(x)x.innerHTML=ccfCtx()}}
   else if(editing==='cc'&&CC&&CC.view==='edit'&&t.dataset.cce)CC.draft[t.dataset.cce]=t.dataset.cce==='start'||t.dataset.cce==='end'?t.value:t.value;
 });
+P().addEventListener('click',e=>{const t=e.target;if(t.matches&&t.matches('.cpick input')&&t.showPicker){try{t.showPicker()}catch(err){}}});
 P().addEventListener('change',e=>{const t=e.target;if(editing==='ccf'&&(t.id==='cf-start'||t.id==='cf-end')&&t.value){if(t.id==='cf-start'){CF.start=t.value;CF.end=ccDefEnd(t.value)}else CF.end=t.value;drawCCF()}
   else if(editing==='cc'&&CC&&CC.view==='edit'&&t.dataset.cce)CC.draft[t.dataset.cce]=t.value});
 
