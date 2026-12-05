@@ -352,7 +352,7 @@ details.ovm .ov{margin-top:8px}
 <script>
 {
 const KEY='money-plan-v1';
-const APP_VERSION='5 Dec 2026 · 23:35';
+const APP_VERSION='5 Dec 2026 · 23:50';
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const MSHORT=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const nf={format:n=>{const r=Math.round(typeof n==='number'?n:num(n)),t=String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g,' ');return (r<0?'−':'')+t}};
@@ -1265,13 +1265,14 @@ function ccRoll(repaid){
 const ccOwed=()=>{const c=S.cc.cycle;return c?Math.max(0,Math.round((num(S.cc.limit)-balAt(c,'9999-12-31'))*100)/100):0};
 const ccWeekLbl=w=>w.ws.slice(0,7)===w.we.slice(0,7)?(w.ws===w.we?dShort(w.ws):`${+w.ws.slice(8)}–${dShort(w.we)}`):`${dShort(w.ws)}–${dShort(w.we)}`;
 
+const ccFresh=(c,w)=>c.log.some(x=>x.d>=w.ws)||w.ws>=today();
 function ccCard(){
   const c=S.cc.cycle;
   if(!c)return `<button class="card pad" data-act="cc" aria-label="Credit card, start tracking"><div class="stat"><div class="l">${chip('💳',null,58)}<div style="min-width:0"><div class="small mute">Credit card</div><div class="big">Start tracking</div><div class="sub">${nf.format(S.cc.weekly)} zł a week · resets every Monday</div></div></div></div></button>`;
-  const r=ccCalc(c),w=r.wk,over=w.left<-0.5,pct=w.allow>0?w.spent/w.allow:(w.spent>0?1:0);
-  const sub=r.ended?'Cycle ended · start a new one':r.notYet?'Starts '+dLong(c.start):`${over?'':'✓ On track · '}Week ${w.i+1} of ${r.weeks.length}${over?' · resets Mon':''}`;
-  return `<button class="card pad" data-act="cc" data-dest="cc" aria-label="Credit card, open"><div class="stat"><div class="l">${ring(58,Math.min(1,pct),'💳',over?'coral':'amber',5,22)}<div style="min-width:0"><div class="small mute">${over?'Over this week':'Left this week'}</div><div class="big ${over?'warn':''}" data-v>${fmt(Math.abs(Math.round(w.left)))}</div><div class="sub">${sub}</div></div></div>
-  <div class="r"><div><span>Card balance</span><b>${fmt(r.cur)}</b></div><div><span>Goal ${DOW[ccD(w.we).getDay()]}</span><b>${fmt(w.goal)}</b></div></div></div></button>`;
+  const r=ccCalc(c),w=r.wk,fresh=ccFresh(c,w),over=fresh&&w.left<-0.5,pct=fresh?(w.allow>0?w.spent/w.allow:(w.spent>0?1:0)):0;
+  const sub=r.ended?'Cycle ended · start a new one':r.notYet?'Starts '+dLong(c.start):!fresh?'Update your balance to check':over?`<span class="warn">${fmt(-w.left)} over</span> · week ${w.i+1} of ${r.weeks.length}`:`✓ ${fmt(w.left)} left to spend`;
+  return `<button class="card pad" data-act="cc" data-dest="cc" aria-label="Credit card, open"><div class="stat"><div class="l">${ring(58,Math.min(1,pct),'💳',over?'coral':'amber',5,22)}<div style="min-width:0"><div class="small mute">Card goal by ${DOW[ccD(w.we).getDay()]}</div><div class="big" data-v>${fmt(w.goal)}</div><div class="sub">${sub}</div></div></div>
+  <div class="r"><div><span>Card now</span><b>${fmt(r.cur)}</b></div><div><span>This week</span><b>${fmt(w.allow)}</b></div></div></div></button>`;
 }
 // end-of-week nudge on Home: Sunday, or Monday/Tuesday if last week never got a balance
 function ccNudge(){
@@ -1287,7 +1288,7 @@ let CC=null;
 function openCC(){if(!S.cc.cycle)return openCCF();CC={view:'view',del:false};editing='cc';drawCC();show()}
 function drawCC(){
   const c=S.cc.cycle;if(!c){hide();return}
-  const r=ccCalc(c),w=r.wk,over=w.left<-0.5,pct=w.allow>0?w.spent/w.allow:(w.spent>0?1:0),col=over?'coral':'amber';
+  const r=ccCalc(c),w=r.wk,fresh=ccFresh(c,w),over=fresh&&w.left<-0.5,pct=w.allow>0?w.spent/w.allow:(w.spent>0?1:0),col=over?'coral':'amber';
   if(CC.view==='edit'){const D=CC.draft;
     return setPanel(`${tbar('ccview','Edit card cycle','Credit card')}
     <div class="hero">${ring(96,Math.min(1,pct),'💳',col,6,38)}</div>
@@ -1308,8 +1309,8 @@ function drawCC(){
   const hist=S.cc.history.map(h=>{const n=dDiff(h.start,h.end)+1,b=num(S.cc.weekly)/7*n,sp=num(h.startBal)-num(h.endBal),d=b-sp;
     return `<div class="row static">${chip(d<-0.5?'⚠️':'✓')}<span class="m"><span class="n">${dShort(h.start)} – ${dShort(h.end)}</span><span class="d">${nf.format(sp)} of ${nf.format(b)} spent</span></span><span class="v ${d<-0.5?'warn':'plus'}">${d<-0.5?'−'+fmt(-d):'+'+fmt(d)}</span></div>`}).join('');
   setPanel(`${tbar(null,'Credit card',`${dShort(c.start)} – ${dShort(c.end)}`,editBtn('ccedit'))}
-  <div class="hero">${ring(128,Math.min(1,pct),'💳',col,7,46)}<div class="small mute" style="margin-top:8px">${over?'Over this week':r.notYet?'First week':'Left this week'}</div><div class="amt ${over?'warn':''}" style="margin-top:0">${fmt(Math.abs(Math.round(w.left)))}</div>
-    <div class="meta"><span>Spent <b>${nf.format(Math.max(0,w.spent))}</b> of <b>${nf.format(w.allow)}</b></span><span>Goal ${DOW[ccD(w.we).getDay()]} <b>${nf.format(w.goal)}</b></span></div></div>
+  <div class="hero">${ring(128,fresh?Math.min(1,pct):0,'💳',col,7,46)}<div class="small mute" style="margin-top:8px">Keep at least this on the card by ${dLong(w.we)}</div><div class="amt" style="margin-top:0">${fmt(w.goal)}</div>
+    <div class="meta">${fresh?(over?`<b class="warn">${fmt(-w.left)} over</b>`:`<span>Left to spend <b>${fmt(w.left)}</b></span>`):'<span>Update your balance to check</span>'}<span>Card now <b>${nf.format(r.cur)}</b></span><span>This week <b>${nf.format(w.allow)}</b></span></div></div>
   <div class="two"><button class="btn" data-act="ccupd">Update balance</button><button class="btn sec" data-act="ccnew">New cycle</button></div>
   <div class="card"><div class="row static">${chip('💳')}<span class="m"><span class="n">Card balance</span><span class="d">Used ${nf.format(r.spentTotal)} · limit ${nf.format(S.cc.limit)}</span></span><span class="v">${fmt(r.cur)}</span></div>
     <div class="row static">${chip('🗓️')}<span class="m"><span class="n">Left this cycle</span><span class="d">${r.ended?'Cycle ended '+dLong(c.end):r.Rn>0?`≈ ${nf.format(r.nextWeekly)} a week from Monday`:`${r.daysLeft} days left`}</span></span><span class="v ${r.leftTotal<-0.5?'warn':''}">${r.leftTotal<-0.5?'−'+fmt(-r.leftTotal):fmt(r.leftTotal)}</span></div></div>
@@ -1352,11 +1353,11 @@ function drawCCF(){
   const s=ccfSteps(),cur=s[CF.i],t=today(),c=S.cc.cycle,pd=lastPayday(),first=t.slice(0,8)+'01';
   const top=`<div class="wtop">${CF.i>0?ibtn('ccfback','back','Back'):'<span style="width:44px"></span>'}<div class="prog" aria-hidden="true">${s.map((_,i)=>`<i class="${i<=CF.i?'on':''}"></i>`).join('')}</div>${ibtn('close','close','Close')}</div>`;
   let body='',cta='Continue',act='ccfnext',sec='';
-  if(cur==='bal'){body=head('Starting balance','Available on your card when this cycle starts')+`<div class="rvm">${amountBox('cf-bal',CF.bal)}${ccChips('bal',[[num(S.cc.limit),'Fully repaid · '+nf.format(S.cc.limit)],c?[Math.round(balAt(c,'9999-12-31')*100)/100,'Balance now · '+nf.format(balAt(c,'9999-12-31'))]:null],CF.bal)}<p class="small mute" style="text-align:center;max-width:300px;margin:4px 0 0">Didn’t repay everything? Type what was available, the weeks count down from there.</p></div>`}
+  if(cur==='bal'){body=head('Starting balance','On the card on the start date, before you spent anything')+`<div class="rvm">${amountBox('cf-bal',CF.bal)}${ccChips('bal',[[num(S.cc.limit),'Fully repaid · '+nf.format(S.cc.limit)],c?[Math.round(balAt(c,'9999-12-31')*100)/100,'Balance now · '+nf.format(balAt(c,'9999-12-31'))]:null],CF.bal)}<p class="small mute" style="text-align:center;max-width:300px;margin:4px 0 0">Usually 20 000 after you repay. You’ll add today’s balance in a moment.</p></div>`}
   else if(cur==='start'){body=head('Start date','When does this cycle start?')+`<div class="rvm"><div class="amt" style="font-size:34px;font-weight:600;letter-spacing:-.02em">${dLong(CF.start)}</div>${ccChips('start',[[first,'1st of '+MONTHS[ccD(t).getMonth()]],[t,'Today']],CF.start).replace(/<\/div>$/,ccPick('start','cf-start',CF.start,[first,t])+'</div>')}<p class="ctx" id="ctx">${ccfCtx()}</p></div>`}
   else if(cur==='end'){const pe=ccDefEnd(CF.start),eom=isoD(new Date(ccD(CF.start).getFullYear(),ccD(CF.start).getMonth()+1,0)),nx=addD(isoD(new Date(ccD(CF.start).getFullYear(),ccD(CF.start).getMonth()+1,ccD(CF.start).getDate())),-1);
     body=head('Until','The day before your next salary')+`<div class="rvm"><div class="amt" style="font-size:34px;font-weight:600;letter-spacing:-.02em">${dLong(CF.end)}</div>${ccChips('end',[[pe,'Suggested · '+dShort(pe)],[eom,'End of '+MONTHS[ccD(eom).getMonth()]],[nx,'Month from start · '+dShort(nx)]],CF.end).replace(/<\/div>$/,ccPick('end','cf-end',CF.end,[pe,eom,nx])+'</div>')}<p class="ctx" id="ctx">${ccfCtx()}</p></div>`}
-  else if(cur==='now'){body=head('Balance today','So we know how this week is going')+`<div class="rvm">${amountBox('cf-now',CF.now,nf.format(num(CF.bal)))}${ccChips('now',[[num(CF.bal),'Nothing spent yet']],CF.now)}<p class="ctx" id="ctx">${ccfCtx()}</p></div>`;sec=CF.now===''?'':`<button class="btn sec" data-act="ccfskip">Skip for now</button>`}
+  else if(cur==='now'){body=head('Balance today','What your banking app shows right now')+`<div class="rvm">${amountBox('cf-now',CF.now,nf.format(num(CF.bal)))}${ccChips('now',[[num(CF.bal),'Nothing spent yet']],CF.now)}<p class="ctx" id="ctx">${ccfCtx()}</p></div>`;sec=CF.now===''?'':`<button class="btn sec" data-act="ccfskip">Skip for now</button>`}
   else{const D=ccfDraft(),r=ccCalc(D);
     body=`<div class="q">Your card plan</div><p class="sub">${dShort(CF.start)} – ${dShort(CF.end)} · ${r.weeks.length} weeks · ${fmt(r.budget)} to spend</p>
     <div class="card">${r.weeks.map(w=>`<div class="row static">${chip(w.now?'📍':w.past?(w.left<-0.5?'⚠️':'✓'):String(w.i+1),w.now?'amber':null,34)}<span class="m"><span class="n">Week ${w.i+1} · ${ccWeekLbl(w)}${w.days<7?` <span class="tag">${w.days} days</span>`:''}</span><span class="d">${w.future?'≈ '+nf.format(w.proj??w.allow)+' zł to spend':nf.format(Math.max(0,w.spent))+' of '+nf.format(w.allow)+' spent'}</span></span><b class="num">${w.future?'':(w.left<-0.5?'−'+fmt(-w.left):fmt(w.left)+' left')}</b></div>`).join('')}</div>
